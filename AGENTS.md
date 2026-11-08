@@ -33,3 +33,4 @@ use the editor.
 - Game rules live in `src/game/*` (pure TS: virtual FS, terminal interpreter, mission data/validators, XP rules); UI/3D only render that state, so validations stay testable in `src/test/game.test.ts`.
 - Single `/` route (ssr:false) switches screens via the zustand store; progress persists in localStorage, so no backend is needed for single-player.
 - The terminal never touches the host: every command is implemented in `src/game/terminal.ts`.
+- tsconfig has noUncheckedIndexedAccess/exactOptionalPropertyTypes off: game code indexes fixed tables heavily and validators guard at runtime.
