@@ -44,4 +44,5 @@ export const LIBRARY: LibCmd[] = [
   c("ping", "Networking", "ping host", "Checks if a host answers (simulated).", "ping 10.0.0.1", "64 bytes from 10.0.0.1..."),
   c("ss", "Networking", "ss -tunap", "Lists network sockets.", "ss -tunap", "tcp 0.0.0.0:22 LISTEN", "Intermediate"),
   c("netstat", "Networking", "netstat -tunap", "Lists connections and owning programs.", "netstat -tunap | grep 4444", "tcp 0.0.0.0:4444 185.220.101.7:6667 ...", "Advanced"),
+  c("ufw", "Networking", "ufw deny from IP | ufw deny out to IP | ufw status", "Simulated firewall: block inbound traffic from a source or outbound traffic to a destination. Already active in this lab; never changes your real firewall.", "ufw deny from 185.220.101.7", "Rule added: DENY IN from 185.220.101.7 (simulated)", "Advanced"),
 ];
