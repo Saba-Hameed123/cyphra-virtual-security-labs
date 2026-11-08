@@ -36,6 +36,7 @@ function buildLayout() {
       stations.push({ id, x, z, room: i });
       walls.push({ min: [x - 1.1, z - 0.6], max: [x + 1.1, z + 0.5] });
     });
+    walls.push({ min: [cx + 4.5 - 0.7, -0.7], max: [cx + 4.5 + 0.7, 0.7] });
     // server racks along front wall
     for (let k = -1; k <= 1; k += 2) walls.push({ min: [cx + k * 4.5 - 0.5, RD / 2 - 1.3], max: [cx + k * 4.5 + 0.5, RD / 2 - 0.3] });
   });
@@ -113,7 +114,7 @@ function Holo({ x, color }: { x: number; color: string }) {
   const g = useRef<THREE.Group>(null);
   useFrame((_, d) => { if (g.current) g.current.rotation.y += d * 0.5; });
   return (
-    <group position={[x, 0, 1.5]}>
+    <group position={[x, 0, 0]}>
       <mesh position={[0, 0.15, 0]}><cylinderGeometry args={[0.6, 0.7, 0.3, 24]} /><meshStandardMaterial color="#111827" metalness={0.8} /></mesh>
       <group ref={g} position={[0, 1.4, 0]}>
         <mesh><icosahedronGeometry args={[0.45, 0]} /><meshBasicMaterial color={color} wireframe toneMapped={false} /></mesh>
@@ -154,7 +155,7 @@ function World({ quality }: { quality: "low" | "high" }) {
           {i < ROOMS.length - 1 && <Text position={[i * RW + RW / 2 - 0.2, 2.7, 0]} rotation-y={-Math.PI / 2} fontSize={0.22} color="#94a3b8">{`${ROOMS[i + 1].name} ►`}</Text>}
           <Rack x={i * RW - 4.5} z={RD / 2 - 0.8} color={r.color} />
           <Rack x={i * RW + 4.5} z={RD / 2 - 0.8} color={r.color} />
-          {quality === "high" && <Holo x={i * RW} color={r.color} />}
+          {quality === "high" && <Holo x={i * RW + 4.5} color={r.color} />}
           {/* floor cable runs */}
           <mesh position={[i * RW, 0.02, RD / 2 - 2]}><boxGeometry args={[9, 0.04, 0.08]} /><meshStandardMaterial color="#1e293b" /></mesh>
         </group>
