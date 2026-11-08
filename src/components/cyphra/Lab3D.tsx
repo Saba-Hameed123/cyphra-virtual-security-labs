@@ -67,7 +67,7 @@ function makeFloorTex() {
 function makeScreenTex(label: string, done: boolean, color: string) {
   const c = document.createElement("canvas"); c.width = 512; c.height = 320; const g = c.getContext("2d");
   if (!g) return new THREE.CanvasTexture(c);
-  g.fillStyle = "#050a12"; g.fillRect(0, 0, 256, 160);
+  g.fillStyle = "#050a12"; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = color; g.font = "bold 42px monospace"; g.fillText(label.toUpperCase(), 24, 64);
   g.fillStyle = "#94a3b8"; g.font = "20px monospace"; g.fillText("cyphra@linux:~$", 24, 108);
   for (let i = 0; i < 4; i++) g.fillText("> " + "█".repeat(3 + ((i * 7) % 11)), 24, 144 + i * 24);
