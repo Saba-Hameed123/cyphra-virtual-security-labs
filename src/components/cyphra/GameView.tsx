@@ -85,7 +85,7 @@ function TouchControls() {
   const [last, setLast] = useState<[number, number] | null>(null);
   return (
     <>
-      <div className="absolute inset-y-0 right-0 w-1/2" onPointerDown={(e) => setLast([e.clientX, e.clientY])} onPointerUp={() => setLast(null)}
+      <div className="absolute right-0 top-28 bottom-0 w-1/2 touch-none" onPointerDown={(e) => setLast([e.clientX, e.clientY])} onPointerUp={() => setLast(null)}
         onPointerMove={(e) => { if (!last) return; input.lookDX += (e.clientX - last[0]) * 1.5; input.lookDY += (e.clientY - last[1]) * 1.5; setLast([e.clientX, e.clientY]); }} />
       <div className="absolute bottom-6 left-6 grid grid-cols-3 gap-1 select-none">
         <span /><button className="glass h-12 w-12 rounded" {...hold(0, 1)}>▲</button><span />
