@@ -93,7 +93,7 @@ export const ACHIEVEMENTS: { id: string; name: string; icon: string; desc: strin
   { id: "net", name: "Network Investigator", icon: "Network", desc: "Complete Network Investigation", test: (p) => !!p.done["m9"] },
   { id: "forensics", name: "Digital Forensics Expert", icon: "Fingerprint", desc: "Complete the Digital Forensics challenge", test: (p) => !!p.done["c5"] },
   { id: "flag", name: "Flag Hunter", icon: "Flag", desc: "Capture 3 hidden flags", test: (p) => ["m10", "c2", "c5"].filter((k) => p.done[k]).length >= 3 },
-  { id: "complete", name: "Mission Complete", icon: "Award", desc: "Complete all 10 main missions", test: (p) => MISSIONS.every((m) => p.done[m.id]) },
+  { id: "complete", name: "Mission Complete", icon: "Award", desc: `Complete all ${MISSIONS.length} main missions`, test: (p) => MISSIONS.every((m) => p.done[m.id]) },
   { id: "legend", name: "CYPHRA Legend", icon: "Crown", desc: "Complete every mission and challenge", test: (p) => [...MISSIONS, ...CHALLENGES].every((m) => p.done[m.id]) },
 ];
 
