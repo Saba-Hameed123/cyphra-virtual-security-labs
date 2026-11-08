@@ -1,0 +1,27 @@
+// Subtle synthesized UI sounds via WebAudio. Respects the sound setting.
+let ctx: AudioContext | null = null;
+const TONES: Record<string, [number, number, number][]> = {
+  open: [[660, 0, 0.06], [990, 0.06, 0.08]],
+  ok: [[880, 0, 0.05]],
+  bad: [[220, 0, 0.12]],
+  xp: [[784, 0, 0.06], [1046, 0.07, 0.1]],
+  complete: [[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.1], [1046, 0.3, 0.2]],
+  ach: [[1046, 0, 0.08], [1318, 0.09, 0.15]],
+  rank: [[392, 0, 0.1], [523, 0.1, 0.1], [784, 0.2, 0.25]],
+  room: [[330, 0, 0.15]],
+};
+export function sfx(name: keyof typeof TONES | string) {
+  if (typeof window === "undefined") return;
+  try {
+    const s = JSON.parse(localStorage.getItem("cyphra.settings.v1") || "{}");
+    if (s.sound === false) return;
+    ctx ??= new AudioContext();
+    const now = ctx.currentTime;
+    for (const [f, t, d] of TONES[name] ?? []) {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + t); g.gain.exponentialRampToValueAtTime(0.06, now + t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + t + d);
+      o.connect(g).connect(ctx.destination); o.start(now + t); o.stop(now + t + d + 0.02);
+    }
+  } catch { /* audio unavailable */ }
+}
