@@ -33,7 +33,7 @@ export function TerminalPanel() {
     setInput(terminal.prefill ?? "");
     setTimeout(() => inRef.current?.focus(), 50);
   }, [key, terminal.prefill, terminal.learn, task]);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [lines]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [lines]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); closeTerminal(); } };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);

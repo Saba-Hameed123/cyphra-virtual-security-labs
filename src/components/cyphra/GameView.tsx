@@ -12,7 +12,7 @@ export function GameView() {
   const [room, setRoom] = useState(0);
   const [paused, setPaused] = useState(false);
   const [touch, setTouch] = useState(false);
-  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  useEffect(() => { setTouch(window.matchMedia("(pointer: coarse)").matches); }, []);
 
   useEffect(() => {
     const onLock = () => { if (!document.pointerLockElement && !useGame.getState().terminal.open) setPaused(true); };
