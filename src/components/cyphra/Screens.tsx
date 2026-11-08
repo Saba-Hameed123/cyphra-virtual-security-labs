@@ -51,7 +51,7 @@ export function MainMenu() {
       <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-10 p-6 md:grid-cols-2">
         <div>
           <Logo size={72} />
-          <p className="mt-8 max-w-md text-muted-foreground">A 3D cybersecurity academy. Walk the lab, jack into terminals, and learn real Linux skills through ten missions and seven live-fire challenges — all inside a safe simulation.</p>
+          <p className="mt-8 max-w-md text-muted-foreground">A 3D cybersecurity academy. Walk the lab, jack into terminals, and learn real Linux skills through {MISSIONS.length} missions and {CHALLENGES.length} live-fire challenges — all inside a safe simulation.</p>
           {progress && <p className="mt-4 font-mono text-sm text-green">Saved operator: {progress.name} · {progress.xp} XP · {rankFor(progress.xp).name}</p>}
         </div>
         <nav className="glass clip-corner space-y-1 p-4">
@@ -105,7 +105,7 @@ export function Dashboard() {
         </Panel>
         <Panel>
           <div className="font-mono text-xs text-muted-foreground">LEARNING STATS</div>
-          {[["Missions", `${mDone}/10`], ["Challenges", `${cDone}/7`], ["Achievements", `${Object.keys(progress.achievements).length}/${ACHIEVEMENTS.length}`], ["Commands run", progress.commandsRun], ["Hints used", hintsUsed], ["Overall", `${Math.round(((mDone + cDone) / 17) * 100)}%`]].map(([k, v]) => (
+          {[["Missions", `${mDone}/${MISSIONS.length}`], ["Challenges", `${cDone}/${CHALLENGES.length}`], ["Achievements", `${Object.keys(progress.achievements).length}/${ACHIEVEMENTS.length}`], ["Commands run", progress.commandsRun], ["Hints used", hintsUsed], ["Overall", `${Math.round(((mDone + cDone) / (MISSIONS.length + CHALLENGES.length)) * 100)}%`]].map(([k, v]) => (
             <div key={k} className="flex justify-between border-b py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span><b>{v}</b></div>
           ))}
         </Panel>
@@ -254,7 +254,7 @@ function hash(s: string) { let h = 2166136261; for (const c of s) { h ^= c.charC
 export function CertificateScreen() {
   const { progress, go, save } = useGame();
   if (!progress) return <Shell title="CERTIFICATE">{needProfile(progress, go)}</Shell>;
-  if (!certificateUnlocked(progress)) return <Shell title="CERTIFICATE"><Panel><Lock className="mb-2 h-6 w-6 text-muted-foreground" />Complete all 10 main missions to unlock your certificate ({MISSIONS.filter((m) => progress.done[m.id]).length}/10 done).</Panel></Shell>;
+  if (!certificateUnlocked(progress)) return <Shell title="CERTIFICATE"><Panel><Lock className="mb-2 h-6 w-6 text-muted-foreground" />Complete all {MISSIONS.length} main missions to unlock your certificate ({MISSIONS.filter((m) => progress.done[m.id]).length}/{MISSIONS.length} done).</Panel></Shell>;
   const certId = progress.certId ?? `CYP-${hash(progress.name + progress.created)}-${new Date().getFullYear()}`;
   if (!progress.certId) save({ ...progress, certId });
   const dateDone = new Date(Math.max(...MISSIONS.map((m) => progress.done[m.id].at))).toLocaleDateString(undefined, { dateStyle: "long" });
@@ -270,7 +270,7 @@ export function CertificateScreen() {
     d.setFontSize(12); d.setTextColor(148, 163, 184); d.text("This certifies that", 148.5, 90, { align: "center" });
     d.setTextColor(0, 255, 156); d.setFontSize(30); d.text(progress!.name, 148.5, 108, { align: "center" });
     d.setTextColor(229, 231, 235); d.setFontSize(12);
-    d.text(`completed all 10 CYPHRA main missions on ${dateDone}`, 148.5, 122, { align: "center" });
+    d.text(`completed all ${MISSIONS.length} CYPHRA main missions on ${dateDone}`, 148.5, 122, { align: "center" });
     d.text(`Total XP: ${progress!.xp}    Final rank: ${rk}`, 148.5, 134, { align: "center" });
     d.setFontSize(8); d.setTextColor(148, 163, 184); d.text(MISSIONS.map((m) => m.title).join(" · "), 148.5, 150, { align: "center", maxWidth: 250 });
     d.setFontSize(10); d.text(`Certificate ID: ${certId}`, 148.5, 185, { align: "center" });
@@ -284,8 +284,8 @@ export function CertificateScreen() {
         <h2 className="mt-2 font-display text-2xl">Linux & Cybersecurity Fundamentals</h2>
         <p className="mt-6 text-muted-foreground">This certifies that</p>
         <div className="font-display text-5xl font-bold text-green">{progress.name}</div>
-        <p className="mt-4">completed all 10 CYPHRA main missions on {dateDone}</p>
-        <div className="mt-6 flex justify-center gap-10 font-mono text-sm"><div>TOTAL XP<br /><b className="text-primary">{progress.xp}</b></div><div>FINAL RANK<br /><b className="text-primary">{rk}</b></div><div>MISSIONS<br /><b className="text-primary">10/10</b></div></div>
+        <p className="mt-4">completed all {MISSIONS.length} CYPHRA main missions on {dateDone}</p>
+        <div className="mt-6 flex justify-center gap-10 font-mono text-sm"><div>TOTAL XP<br /><b className="text-primary">{progress.xp}</b></div><div>FINAL RANK<br /><b className="text-primary">{rk}</b></div><div>MISSIONS<br /><b className="text-primary">{MISSIONS.length}/{MISSIONS.length}</b></div></div>
         <p className="mt-6 text-xs text-muted-foreground">{MISSIONS.map((m) => m.title).join(" · ")}</p>
         <p className="mt-6 font-mono text-xs">ID: {certId}</p>
       </div>

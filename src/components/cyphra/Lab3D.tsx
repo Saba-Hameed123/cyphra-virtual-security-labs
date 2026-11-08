@@ -11,7 +11,7 @@ const RW = 14, RD = 14;
 export const ROOMS = [
   { name: "Main Cyber Lab", color: "#00E5FF", tasks: ["m1", "m2"] },
   { name: "Linux Training Room", color: "#00FF9C", tasks: ["m3", "m4", "m5"] },
-  { name: "Network Operations Center", color: "#2563EB", tasks: ["m8", "m9", "c4"] },
+  { name: "Network Operations Center", color: "#2563EB", tasks: ["m8", "m9", "m11", "c4"] },
   { name: "Server Room", color: "#8B5CF6", tasks: ["m6", "c3", "c7"] },
   { name: "Digital Forensics Room", color: "#00E5FF", tasks: ["m7", "c5"] },
   { name: "Advanced Cybersecurity Lab", color: "#00FF9C", tasks: ["c1", "c2", "c6"] },
@@ -32,7 +32,7 @@ function buildLayout() {
   ROOMS.forEach((r, i) => {
     const cx = i * RW; const n = r.tasks.length;
     r.tasks.forEach((id, j) => {
-      const x = cx + (j - (n - 1) / 2) * 4; const z = -RD / 2 + 1.6;
+      const x = cx + (j - (n - 1) / 2) * (n > 3 ? 3 : 4); const z = -RD / 2 + 1.6;
       stations.push({ id, x, z, room: i });
       walls.push({ min: [x - 1.1, z - 0.6], max: [x + 1.1, z + 0.5] });
     });
@@ -64,23 +64,28 @@ function makeFloorTex() {
   g.fillStyle = "#00e5ff22"; g.fillRect(124, 124, 8, 8);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ROOMS.length * 7, 7); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function makeScreenTex(title: string, done: boolean, color: string) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 160; const g = c.getContext("2d")!;
-  g.fillStyle = "#050a12"; g.fillRect(0, 0, 256, 160);
-  g.fillStyle = color; g.font = "bold 16px monospace"; g.fillText("cyphra@linux:~$", 10, 24);
-  g.fillStyle = "#94a3b8"; g.font = "12px monospace";
-  for (let i = 0; i < 6; i++) g.fillText("> " + "█".repeat(3 + ((i * 7) % 11)), 10, 48 + i * 14);
-  g.fillStyle = done ? "#00ff9c" : "#e5e7eb"; g.font = "bold 15px monospace"; g.fillText((done ? "✔ " : "") + title.slice(0, 24), 10, 148);
+function makeScreenTex(label: string, done: boolean, color: string) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 320; const g = c.getContext("2d");
+  if (!g) return new THREE.CanvasTexture(c);
+  g.fillStyle = "#050a12"; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = color; g.font = "bold 42px monospace"; g.fillText(label.toUpperCase(), 24, 64);
+  g.fillStyle = "#94a3b8"; g.font = "20px monospace"; g.fillText("cyphra@linux:~$", 24, 108);
+  for (let i = 0; i < 4; i++) g.fillText("> " + "█".repeat(3 + ((i * 7) % 11)), 24, 144 + i * 24);
+  g.fillStyle = done ? "#00ff9c" : "#e5e7eb"; g.font = "bold 32px monospace"; g.fillText(done ? "✓ DONE" : "READY", 24, 290);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 function Workstation({ s, done, active }: { s: Station; done: boolean; active: boolean }) {
-  const task = taskById(s.id)!; const col = ROOMS[s.room].color;
-  const tex = useMemo(() => makeScreenTex(task.title, done, col), [task.title, done, col]);
+  const task = taskById(s.id); const col = ROOMS[s.room].color;
+  const label = task ? `${task.kind === "mission" ? "Mission" : "Challenge"} ${task.index}` : s.id;
+  const tex = useMemo(() => makeScreenTex(label, done, col), [label, done, col]);
+  useEffect(() => () => tex.dispose(), [tex]);
   const beacon = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => { if (beacon.current) { beacon.current.position.y = 2.9 + Math.sin(clock.elapsedTime * 2) * 0.12; beacon.current.rotation.y += 0.02; } });
   return (
     <group position={[s.x, 0, s.z]}>
+      <Text position={[0, 2.3, -0.22]} fontSize={0.27} color={done ? "#00ff9c" : col} anchorX="center" letterSpacing={0}>{label.toUpperCase()}</Text>
+      <Text position={[0, 2.04, -0.22]} fontSize={0.18} color={done ? "#00ff9c" : "#94a3b8"} anchorX="center" letterSpacing={0}>{done ? "✓ DONE" : task?.title ?? ""}</Text>
       <mesh position={[0, 0.75, 0]} castShadow><boxGeometry args={[2.2, 0.08, 1]} /><meshStandardMaterial color="#1b2536" metalness={0.6} roughness={0.35} /></mesh>
       {[-1, 1].map((k) => <mesh key={k} position={[k * 1, 0.37, 0]}><boxGeometry args={[0.08, 0.74, 0.9]} /><meshStandardMaterial color="#111827" metalness={0.8} roughness={0.3} /></mesh>)}
       <mesh position={[0, 1.35, -0.3]}><boxGeometry args={[1.5, 0.95, 0.06]} /><meshStandardMaterial color="#0a0f1a" /></mesh>

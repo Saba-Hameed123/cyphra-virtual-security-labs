@@ -1,6 +1,7 @@
 // Mission & challenge data. Pure data + validators, no rendering.
 import { HOME, getNode } from "./fs";
 import type { CmdRecord, Shell } from "./terminal";
+import { ATTACKER_IP, LAB_IP, isContained } from "./network";
 
 export type Tier = "basic" | "intermediate" | "advanced";
 export type Objective = {
@@ -167,6 +168,27 @@ export const MISSIONS: Task[] = [
     hints: ["The breach log mentions where the payload landed.", "ls -la shows dot-directories; find can search by -name.", "cat /var/log/final/breach.log → ls -la /opt/vault → cat /opt/vault/.core/flag.txt → submit CYPHRA{linux_master_2026}"],
   },
 ];
+
+MISSIONS.push({
+  id: "m11", kind: "mission", index: 11, title: "Trace & Block the Attacker", room: "Network Operations Center",
+  story: "SSH logs show repeated failed logins followed by a root login. Correlate that source IP with the foreign socket, then contain traffic in both directions. An IP is a lead, not proof of a person's identity; this lab uses scripted evidence.",
+  outcomes: ["Distinguish your local IP from a remote IP", "Correlate authentication logs and sockets", "Block inbound and outbound traffic", "Verify containment without blocking the gateway"],
+  instructions: "Run ip addr to find your own IP. Search /var/log/auth.log for FAILED and compare it with ss -tunap. Block the confirmed attacker using ufw deny from IP and ufw deny out to IP, then verify with ufw status. This lab's firewall is already active; all rules and connections are simulated, not changes to your computer.",
+  objectives: [
+    { id: "m11o1", text: "Find your local IP with ip addr", tier: "basic", check: (r) => is(r, "ip") && r.args[0] === "addr" && outHas(r, LAB_IP) },
+    { id: "m11o2", text: "Find the repeated source IP in FAILED SSH logins", tier: "intermediate", check: (r) => is(r, "grep") && r.args.includes("/var/log/auth.log") && outHas(r, "FAILED") && outHas(r, ATTACKER_IP) },
+    { id: "m11o3", text: "Correlate the attacker IP with the foreign socket", tier: "intermediate", check: (r) => (is(r, "ss") || is(r, "netstat")) && outHas(r, `${ATTACKER_IP}:6667`) },
+    { id: "m11o4", text: "Block inbound traffic from the attacker (ufw deny from IP)", tier: "advanced", check: (r, sh) => is(r, "ufw") && r.args.join(" ") === `deny from ${ATTACKER_IP}` && sh.firewall.inbound.includes(ATTACKER_IP) },
+    { id: "m11o5", text: "Block outbound traffic to the attacker (ufw deny out to IP)", tier: "advanced", check: (r, sh) => is(r, "ufw") && r.args.join(" ") === `deny out to ${ATTACKER_IP}` && sh.firewall.outbound.includes(ATTACKER_IP) },
+    { id: "m11o6", text: "Verify both DENY rules with ufw status", tier: "intermediate", check: (r, sh) => is(r, "ufw") && r.args.join(" ") === "status" && isContained(sh.firewall, ATTACKER_IP) && outHas(r, "DENY IN") && outHas(r, "DENY OUT") },
+    { id: "m11o7", text: "Optional: confirm the gateway still responds after containment", tier: "intermediate", optional: true, check: (r, sh) => is(r, "ping") && r.args.includes("10.0.0.1") && isContained(sh.firewall, ATTACKER_IP) && outHas(r, "2 received, 0% packet loss") },
+  ],
+  hints: [
+    "ip addr shows your own address, not the attacker. Compare repeated FAILED logins and the successful root login with the Foreign Address column in ss.",
+    "grep FAILED /var/log/auth.log → ss -tunap. Inbound blocks the source; outbound blocks the destination. Verify both with ufw status. A firewall block does not terminate the backdoor process.",
+    "ip addr → grep FAILED /var/log/auth.log → ss -tunap → ufw deny from 185.220.101.7 → ufw deny out to 185.220.101.7 → ufw status. Optional: netstat -tunap → ping 10.0.0.1",
+  ],
+});
 
 export const CHALLENGES: Task[] = [
   {

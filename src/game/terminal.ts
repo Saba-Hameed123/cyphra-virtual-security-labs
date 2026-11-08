@@ -1,5 +1,6 @@
 // Controlled command interpreter. Everything is simulated against the virtual FS.
 import { FNode, HOME, clone, createFS, displayPath, getNode, normalize, parentOf } from "./fs";
+import { ATTACKER_IP, isIPv4, type Firewall } from "./network";
 
 export type Proc = { pid: number; user: string; cpu: number; cmd: string };
 export type Shell = {
@@ -9,6 +10,7 @@ export type Shell = {
   procs: Proc[];
   killed: number[];
   submitted: string[];
+  firewall: Firewall;
 };
 
 export type CmdRecord = { line: string; cmd: string; args: string[]; output: string; ok: boolean };
@@ -28,12 +30,13 @@ export const newShell = (): Shell => ({
   ],
   killed: [],
   submitted: [],
+  firewall: { inbound: [], outbound: [] },
 });
 
 export const COMMANDS = [
   "pwd","ls","cd","mkdir","touch","echo","cat","clear","whoami","hostname","date","uname","history","help","man",
   "cp","mv","rm","rmdir","find","file","head","tail","tree","grep","wc","sort","uniq","cut","chmod","chown","diff",
-  "less","more","du","df","ps","top","kill","who","id","groups","ip","ping","ss","netstat","submit",
+  "less","more","du","df","ps","top","kill","who","id","groups","ip","ping","ss","netstat","ufw","submit",
 ];
 
 const MAN: Record<string, string> = {
@@ -43,6 +46,7 @@ const MAN: Record<string, string> = {
   find: "find files: find PATH -name PATTERN [-type f|d]", chmod: "change mode: chmod 755 file | chmod +x file",
   ps: "list processes (aux)", kill: "terminate process: kill PID", ping: "test reachability (simulated)",
   netstat: "network connections (simulated)", ss: "socket statistics (simulated)", submit: "submit a flag: submit CYPHRA{...}",
+  ufw: "simulated firewall (active in this lab): ufw deny from IP | ufw deny out to IP | ufw status. Inbound rules block traffic from a source; outbound rules block traffic to a destination. Changes apply only to this sandbox.",
 };
 
 function tokenize(s: string): string[] {
@@ -245,13 +249,28 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
     case "id": return "uid=1000(cyphra) gid=1000(cyphra) groups=1000(cyphra),27(sudo),4(adm)";
     case "groups": return "cyphra sudo adm";
     case "ip": return "1: lo: <LOOPBACK,UP> mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: eth0: <BROADCAST,UP> mtu 1500\n    inet 10.0.0.23/24 brd 10.0.0.255 scope global eth0";
-    case "ping": { const h = rest[0]; if (!h) throw new Err("ping: usage error: Destination address required"); return `PING ${h}: 56 data bytes\n64 bytes from ${h}: icmp_seq=1 ttl=64 time=0.42 ms\n64 bytes from ${h}: icmp_seq=2 ttl=64 time=0.39 ms\n--- ${h} ping statistics (simulated) ---\n2 packets transmitted, 2 received, 0% packet loss`; }
+    case "ping": { const h = rest[0]; if (!h) throw new Err("ping: usage error: Destination address required"); if (sh.firewall.outbound.includes(h)) return `PING ${h}: blocked by simulated outbound firewall\n2 packets transmitted, 0 received, 100% packet loss`; return `PING ${h}: 56 data bytes\n64 bytes from ${h}: icmp_seq=1 ttl=64 time=0.42 ms\n64 bytes from ${h}: icmp_seq=2 ttl=64 time=0.39 ms\n--- ${h} ping statistics (simulated) ---\n2 packets transmitted, 2 received, 0% packet loss`; }
+    case "ufw": {
+      if (args.length === 1 && args[0] === "status") {
+        const rows = [...sh.firewall.inbound.map((ip) => `Anywhere    DENY IN     ${ip}`), ...sh.firewall.outbound.map((ip) => `${ip}    DENY OUT    Anywhere`)];
+        return "Status: active (simulated)\nTo          Action      From\n" + (rows.length ? rows.join("\n") : "No deny rules");
+      }
+      const inbound = args.length === 3 && args[0] === "deny" && args[1] === "from";
+      const outbound = args.length === 4 && args[0] === "deny" && args[1] === "out" && args[2] === "to";
+      if (!inbound && !outbound) throw new Err("ufw: usage: ufw deny from IP | ufw deny out to IP | ufw status");
+      const ip = args[args.length - 1];
+      if (!isIPv4(ip)) throw new Err(`ufw: invalid IPv4 address '${ip}'`);
+      const rules = inbound ? sh.firewall.inbound : sh.firewall.outbound;
+      if (rules.includes(ip)) return "Skipping existing rule (simulated)";
+      rules.push(ip);
+      return `Rule added: DENY ${inbound ? "IN from" : "OUT to"} ${ip} (simulated)`;
+    }
     case "ss": case "netstat": {
       const rows = [
         ["tcp", "0.0.0.0:22", "0.0.0.0:*", "LISTEN", "412/sshd"],
         ["tcp", "0.0.0.0:80", "0.0.0.0:*", "LISTEN", "2048/nginx"],
         ["tcp", "10.0.0.23:22", "10.0.0.5:51022", "ESTABLISHED", "412/sshd"],
-        ...(sh.killed.includes(4444) ? [] : [["tcp", "0.0.0.0:4444", "185.220.101.7:6667", "ESTABLISHED", "4444/nc"]]),
+        ...(sh.killed.includes(4444) || sh.firewall.inbound.includes(ATTACKER_IP) || sh.firewall.outbound.includes(ATTACKER_IP) ? [] : [["tcp", "0.0.0.0:4444", `${ATTACKER_IP}:6667`, "ESTABLISHED", "4444/nc"]]),
       ];
       return "Proto Local Address        Foreign Address       State        PID/Program\n" + rows.map((r) => r[0].padEnd(6) + r[1].padEnd(21) + r[2].padEnd(22) + r[3].padEnd(13) + r[4]).join("\n");
     }

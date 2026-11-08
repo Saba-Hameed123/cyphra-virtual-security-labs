@@ -25,6 +25,7 @@ const SOLUTIONS: Record<string, string[]> = {
   m8: ["ps", "top", "who", "id", "history", "kill 1337"],
   m9: ["ip addr", "ping 10.0.0.1", "ss -tunap", "netstat -tunap", "netstat -tunap | grep 4444"],
   m10: ["cat /var/log/final/breach.log", "ls -la /opt/vault", "cat /opt/vault/.core/flag.txt", "submit CYPHRA{linux_master_2026}"],
+  m11: ["ip addr", "grep FAILED /var/log/auth.log", "ss -tunap", "ufw deny from 185.220.101.7", "ufw deny out to 185.220.101.7", "ufw status", "netstat -tunap", "ping 10.0.0.1"],
   c1: ["grep FAILED /challenges/logs/auth.log", "grep FAILED /challenges/logs/auth.log | wc -l", "submit CYPHRA{185.220.101.7}"],
   c2: ['find /challenges/hidden -name ".flag"', "cat /challenges/hidden/.deep/.deeper/.flag", "submit CYPHRA{hidden_hunter}"],
   c3: ["ls -l /challenges/perms", "chmod 600 /challenges/perms/passwords.db", "chmod 755 /challenges/perms/run.sh"],
@@ -92,12 +93,54 @@ describe("xp, hints, ranks", () => {
     expect(rankFor(1400).name).toBe("System Specialist");
     expect(rankFor(2000).name).toBe("CYPHRA Elite");
   });
-  it("certificate only after all 10 missions; achievements unlock", () => {
+  it("certificate only after all missions including attacker containment; achievements unlock", () => {
     let p = newProgress("t");
-    for (const m of MISSIONS.slice(0, 9)) p = awardObjectives(p, m, m.objectives.map((o) => o.id)).p;
+    for (const m of MISSIONS.slice(0, -1)) p = awardObjectives(p, m, m.objectives.map((o) => o.id)).p;
     expect(certificateUnlocked(p)).toBe(false);
-    p = awardObjectives(p, MISSIONS[9]!, MISSIONS[9]!.objectives.map((o) => o.id)).p;
+    const last = MISSIONS[MISSIONS.length - 1];
+    p = awardObjectives(p, last, last.objectives.map((o) => o.id)).p;
     expect(certificateUnlocked(p)).toBe(true);
     expect(checkAchievements(p).unlocked).toContain("complete");
+  });
+});
+
+describe("attacker IP containment", () => {
+  it("shows the local address separately from the attacker's foreign address", () => {
+    const sh = newShell();
+    expect(execute(sh, "ip addr").output).toContain("10.0.0.23/24");
+    expect(execute(sh, "ip addr").output).not.toContain("185.220.101.7");
+    expect(execute(sh, "grep FAILED /var/log/auth.log").output).toContain("from 185.220.101.7");
+    expect(execute(sh, "ss -tunap").output).toContain("185.220.101.7:6667");
+  });
+  it("blocks the attacker in both directions and verifies containment without killing a process", () => {
+    const sh = newShell();
+    execute(sh, "ufw deny from 185.220.101.7");
+    execute(sh, "ufw deny out to 185.220.101.7");
+    const status = execute(sh, "ufw status").output;
+    expect(status).toContain("DENY IN");
+    expect(status).toContain("DENY OUT");
+    expect(execute(sh, "netstat -tunap").output).not.toContain("185.220.101.7");
+    expect(execute(sh, "ss -tunap").output).not.toContain("185.220.101.7");
+    expect(execute(sh, "ping 185.220.101.7").output).toContain("100% packet loss");
+    expect(execute(sh, "ping 10.0.0.1").output).toContain("2 received, 0% packet loss");
+    expect(sh.killed).not.toContain(4444);
+    expect(newShell().firewall).toEqual({ inbound: [], outbound: [] });
+  });
+  it("does not validate the wrong IP, an echo of rules, or only one direction", () => {
+    const task = MISSIONS.find((m) => m.id === "m11");
+    if (!task) throw new Error("Missing attacker IP mission");
+    const { done } = play(task, ["ufw deny from 10.0.0.23", "ufw deny out to 10.0.0.23", "echo 185.220.101.7 DENY IN DENY OUT", "ufw status"]);
+    expect(done.has("m11o4")).toBe(false);
+    expect(done.has("m11o5")).toBe(false);
+    expect(done.has("m11o6")).toBe(false);
+    expect(play(task, ["ufw deny from 185.220.101.7", "ufw status"]).done.has("m11o6")).toBe(false);
+  });
+  it("rejects invalid addresses and duplicate rules do not accumulate", () => {
+    const sh = newShell();
+    expect(execute(sh, "ufw deny from 999.1.2.3").records[0].ok).toBe(false);
+    expect(execute(sh, "ufw deny from attacker").records[0].ok).toBe(false);
+    execute(sh, "ufw deny from 185.220.101.7");
+    execute(sh, "ufw deny from 185.220.101.7");
+    expect(sh.firewall.inbound).toEqual(["185.220.101.7"]);
   });
 });
