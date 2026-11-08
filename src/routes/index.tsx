@@ -1,23 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CyphraApp } from "@/components/cyphra/App";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "CYPHRA — 3D Cybersecurity Academy Game" },
+      { name: "description", content: "Explore a 3D cyber lab, hack simulated Linux terminals and master cybersecurity through missions and challenges." },
+      { property: "og:title", content: "CYPHRA — Decode. Execute. Dominate." },
+      { property: "og:description", content: "A playable 3D educational cybersecurity game with a safe simulated Linux terminal." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: CyphraApp,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
