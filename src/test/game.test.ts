@@ -60,13 +60,13 @@ describe("mission validation", () => {
     });
   }
   it("wrong flag does not complete the final mission", () => {
-    const { done } = play(MISSIONS[9], ["submit CYPHRA{fake}"]);
+    const { done } = play(MISSIONS[9]!, ["submit CYPHRA{fake}"]);
     expect(done.has("m10o4")).toBe(false);
   });
 });
 
 describe("xp, hints, ranks", () => {
-  const m1 = MISSIONS[0];
+  const m1 = MISSIONS[0]!;
   it("awards objective XP once and mission bonus with no-hint bonus", () => {
     let p: Progress = newProgress("t");
     p = awardObjectives(p, m1, ["m1o1"]).p;
@@ -96,7 +96,7 @@ describe("xp, hints, ranks", () => {
     let p = newProgress("t");
     for (const m of MISSIONS.slice(0, 9)) p = awardObjectives(p, m, m.objectives.map((o) => o.id)).p;
     expect(certificateUnlocked(p)).toBe(false);
-    p = awardObjectives(p, MISSIONS[9], MISSIONS[9].objectives.map((o) => o.id)).p;
+    p = awardObjectives(p, MISSIONS[9]!, MISSIONS[9]!.objectives.map((o) => o.id)).p;
     expect(certificateUnlocked(p)).toBe(true);
     expect(checkAchievements(p).unlocked).toContain("complete");
   });
