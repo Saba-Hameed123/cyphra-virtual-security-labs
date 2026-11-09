@@ -41,6 +41,7 @@ export function createFS(): FNode {
     d("etc", [
       f("hostname", "cyphra-lab", "rw-r--r--", "root"),
       f("passwd", "root:x:0:0:root:/root:/bin/bash\ncyphra:x:1000:1000::/home/cyphra:/bin/bash", "rw-r--r--", "root"),
+      f("shadow", "root:$6$cyphra$lockedhash:20000:0:99999:7:::\ncyphra:$6$cyphra$lockedhash:20000:0:99999:7:::", "rw-------", "root"),
     ], "rwxr-xr-x", "root"),
     d("tmp", [], "rwxrwxrwx", "root"),
     d("var", [

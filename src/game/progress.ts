@@ -53,6 +53,8 @@ export function awardObjectives(p: Progress, task: Task, completedIds: string[])
     next.doneObjectives.push(id);
     const amt = o.optional ? XP.optional : tierXP(o.tier);
     rewards.push({ text: `Objective: ${o.text}`, xp: amt });
+    // Optional objectives finished after the mission still count toward that mission's score.
+    if (next.done[task.id]) next.done[task.id] = { ...next.done[task.id], score: next.done[task.id].score + amt };
   }
   let taskDone = false;
   const required = task.objectives.filter((o) => !o.optional);
