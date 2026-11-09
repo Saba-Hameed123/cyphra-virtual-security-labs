@@ -220,7 +220,7 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
       const re = ni >= 0 ? globRe(args[ni + 1] ?? "*") : null; const ty = ti >= 0 ? args[ti + 1] : null;
       const root = need(start); const res: string[] = [];
       const walk = (n: FNode, path: string) => {
-        if ((!re || re.test(n.name)) && (!ty || (ty === "d") === (n.type === "dir"))) res.push(path);
+        if ((!re || re.test(n.name)) && (!ty || (ty === "d") === (n.type === "dir")) && (n.type === "dir" || flagVisible(sh, path, n.content ?? ""))) res.push(path);
         if (n.type === "dir") for (const k of Object.keys(n.children!).sort()) walk(n.children![k], path.replace(/\/$/, "") + "/" + k);
       };
       walk(root, start); return res.join("\n");
@@ -232,8 +232,8 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
       if (!files.length) { if (stdin === null) throw new Err("grep: no input. Provide a file or pipe text in."); srcs.push(["", stdin]); }
       for (const p of files) {
         const n = need(p);
-        if (n.type === "dir") { if (!flags.has("r")) throw new Err(`grep: ${p}: Is a directory`); const walk = (x: FNode, pa: string) => { if (x.type === "file") srcs.push([pa, x.content ?? ""]); else for (const k in x.children) walk(x.children[k], pa + "/" + k); }; walk(n, p.replace(/\/$/, "")); }
-        else srcs.push([p, n.content ?? ""]);
+        if (n.type === "dir") { if (!flags.has("r")) throw new Err(`grep: ${p}: Is a directory`); const walk = (x: FNode, pa: string) => { if (x.type === "file") { const c = x.content ?? ""; if (canRead(sh, x) && flagVisible(sh, pa, c)) srcs.push([pa, c]); } else for (const k in x.children) walk(x.children[k], pa + "/" + k); }; walk(n, p.replace(/\/$/, "")); }
+        else { if (!canRead(sh, n)) throw new Err(`grep: ${p}: Permission denied${sh.sudo ? "" : " — admin-only file. Try: sudo grep " + pat + " " + p}`); srcs.push([p, n.content ?? ""]); }
       }
       const multi = srcs.length > 1; const out: string[] = []; let count = 0;
       for (const [nm, txt] of srcs) txt.split("\n").forEach((l, i) => { if (re.test(l)) { count++; out.push((multi ? nm + ":" : "") + (flags.has("n") ? i + 1 + ":" : "") + l); } });
@@ -309,6 +309,8 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
     case "submit": { const fl = args[0]; if (!fl) throw new Err("submit: usage: submit CYPHRA{...}"); sh.submitted.push(fl); return /^CYPHRA\{.+\}$/.test(fl) ? `Flag received: ${fl} — verifying...` : "submit: flags look like CYPHRA{...}"; }
   }
   const close = COMMANDS.find((c) => c.startsWith(cmd.slice(0, 2)));
+  const redir = cmd.match(/^(\w+)(>>?)(.*)$/);
+  if (redir && COMMANDS.includes(redir[1])) throw new Err(`${cmd}: command not found. Add spaces around '${redir[2]}' — the text goes before it: ${redir[1]} ${redir[3] || "text"} ${redir[2]} filename`);
   throw new Err(`${cmd}: command not found${close ? `. Did you mean '${close}'?` : ". Type 'help' to list commands."}`);
 }
 
@@ -321,13 +323,14 @@ function writeFile(sh: Shell, abs: string, text: string, append: boolean, label:
   else parent.children![nm] = { type: "file", name: nm, content: text, mode: "rw-r--r--", owner: "cyphra" };
 }
 
-/** Execute a full line (supports &&, |, >, >>). Returns records for each simple command. */
+/** Execute a full line (supports ;, &&, |, >, >>). Returns records for each simple command. */
 export function execute(sh: Shell, line: string): { output: string; records: CmdRecord[]; clear: boolean } {
   const trimmed = line.trim();
   if (!trimmed) return { output: "", records: [], clear: false };
   sh.history.push(trimmed);
   const records: CmdRecord[] = []; const outs: string[] = []; let clear = false;
-  for (const seg of trimmed.split("&&")) {
+  // ';' always continues; '&&' stops a segment after a failure.
+  for (const seg of trimmed.split(/;/).flatMap((s) => s.split("&&"))) {
     let ok = true;
     let s = seg.trim(); let redirect: { path: string; append: boolean } | null = null;
     const m = s.match(/(>>?)\s*(\S+)\s*$/);
