@@ -14,7 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          badges: number
+          challenges_done: number
+          display_name: string
+          id: string
+          missions_done: number
+          progress: Json
+          updated_at: string
+          xp: number
+        }
+        Insert: {
+          badges?: number
+          challenges_done?: number
+          display_name: string
+          id: string
+          missions_done?: number
+          progress?: Json
+          updated_at?: string
+          xp?: number
+        }
+        Update: {
+          badges?: number
+          challenges_done?: number
+          display_name?: string
+          id?: string
+          missions_done?: number
+          progress?: Json
+          updated_at?: string
+          xp?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
