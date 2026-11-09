@@ -1,6 +1,6 @@
 // Controlled command interpreter. Everything is simulated against the virtual FS.
 import { FNode, HOME, clone, createFS, displayPath, getNode, normalize, parentOf } from "./fs";
-import { ATTACKER_IP, isIPv4, type Firewall } from "./network";
+import { ATTACKER_IP, GATEWAY_IP, LAB_IP, isIPv4, type Firewall } from "./network";
 
 export type Proc = { pid: number; user: string; cpu: number; cmd: string };
 export type Shell = {
@@ -11,6 +11,9 @@ export type Shell = {
   killed: number[];
   submitted: string[];
   firewall: Firewall;
+  sudo: boolean;
+  /** Restricts which subtree may reveal CYPHRA{...} flags via recursive search; set per task. */
+  scope?: string;
 };
 
 export type CmdRecord = { line: string; cmd: string; args: string[]; output: string; ok: boolean };
@@ -31,12 +34,13 @@ export const newShell = (): Shell => ({
   killed: [],
   submitted: [],
   firewall: { inbound: [], outbound: [] },
+  sudo: false,
 });
 
 export const COMMANDS = [
   "pwd","ls","cd","mkdir","touch","echo","cat","clear","whoami","hostname","date","uname","history","help","man",
   "cp","mv","rm","rmdir","find","file","head","tail","tree","grep","wc","sort","uniq","cut","chmod","chown","diff",
-  "less","more","du","df","ps","top","kill","who","id","groups","ip","ping","ss","netstat","ufw","submit",
+  "less","more","du","df","ps","top","kill","who","id","groups","ip","ping","ss","netstat","ufw","submit","sudo",
 ];
 
 const MAN: Record<string, string> = {
@@ -82,6 +86,16 @@ function octalToMode(o: string) {
 }
 
 class Err extends Error {}
+
+/** Owner-read-only files need sudo (simulated). */
+function canRead(sh: Shell, n: FNode) {
+  return sh.sudo || n.owner !== "root" || n.mode[1] === "r" || n.mode[4] === "r" || n.mode[7] === "r";
+}
+/** A CYPHRA{...} flag only surfaces through recursive search inside the active task's scope. */
+function flagVisible(sh: Shell, path: string, content: string) {
+  if (!content.includes("CYPHRA{")) return true;
+  return !!sh.scope && path.startsWith(sh.scope);
+}
 
 function run(sh: Shell, cmd: string, args: string[], stdin: string | null): string {
   const R = (p: string) => normalize(p, sh.cwd);
