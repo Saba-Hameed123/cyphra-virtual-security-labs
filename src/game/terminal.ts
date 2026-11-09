@@ -102,7 +102,12 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
   const need = (p: string) => { const n = getNode(sh.fs, R(p)); if (!n) throw new Err(`${cmd}: ${p}: No such file or directory`); return n; };
   const readSrc = (files: string[]) => {
     if (!files.length) { if (stdin === null) throw new Err(`${cmd}: missing file operand`); return stdin; }
-    return files.map((p) => { const n = need(p); if (n.type === "dir") throw new Err(`${cmd}: ${p}: Is a directory`); return n.content ?? ""; }).join("\n");
+    return files.map((p) => {
+      const n = need(p);
+      if (n.type === "dir") throw new Err(`${cmd}: ${p}: Is a directory`);
+      if (!canRead(sh, n)) throw new Err(`${cmd}: ${p}: Permission denied${sh.sudo ? "" : " — this file is admin-only. Try: sudo " + cmd + " " + p}`);
+      return n.content ?? "";
+    }).join("\n");
   };
   const { flags, rest } = splitFlags(args);
   const nArg = () => { const i = args.indexOf("-n"); return i >= 0 ? parseInt(args[i + 1]) || 10 : 10; };
@@ -110,11 +115,21 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
 
   switch (cmd) {
     case "pwd": return sh.cwd;
-    case "whoami": return "cyphra";
+    case "whoami": return sh.sudo ? "root" : "cyphra";
+    case "sudo": {
+      if (!args.length) throw new Err("sudo: usage: sudo <command> — run one command with admin rights (simulated)");
+      const [sub, ...subArgs] = args;
+      if (sub === "sudo") throw new Err("sudo: you are already root");
+      if (!COMMANDS.includes(sub)) throw new Err(`sudo: ${sub}: command not found`);
+      const was = sh.sudo; sh.sudo = true;
+      try { return run(sh, sub, subArgs, stdin); } finally { sh.sudo = was; }
+    }
     case "hostname": return "cyphra-lab";
     case "date": return new Date().toString();
     case "uname": return flags.has("a") ? "Linux cyphra-lab 6.8.0-cyphra #1 SMP x86_64 GNU/Linux" : "Linux";
     case "echo": return args.join(" ");
+    // Friendly parse note for `echo>'CYPHRA'` style input: the shell sees one word, so
+    // the redirect never fires. The executor hints at the fix (see execute()).
     case "clear": return "\u0000CLEAR";
     case "history": return sh.history.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join("\n");
     case "help": return "Available commands:\n" + COMMANDS.join("  ") + "\nType 'man <command>' for details. All commands are simulated safely.";
@@ -274,6 +289,9 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
       if (!inbound && !outbound) throw new Err("ufw: usage: ufw deny from IP | ufw deny out to IP | ufw status");
       const ip = args[args.length - 1];
       if (!isIPv4(ip)) throw new Err(`ufw: invalid IPv4 address '${ip}'`);
+      if (ip === GATEWAY_IP || ip === LAB_IP || ip === "127.0.0.1") {
+        throw new Err(`⚠ ufw: refusing to block ${ip} — ${ip === GATEWAY_IP ? "that is your own router/gateway. Blocking it would cut off the whole lab network, including you." : "that is your own machine. You would lock yourself out."} Block the attacker's external IP instead. No rule was added.`);
+      }
       const rules = inbound ? sh.firewall.inbound : sh.firewall.outbound;
       if (rules.includes(ip)) return "Skipping existing rule (simulated)";
       rules.push(ip);
