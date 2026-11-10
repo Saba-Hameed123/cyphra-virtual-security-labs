@@ -329,24 +329,28 @@ export function execute(sh: Shell, line: string): { output: string; records: Cmd
   if (!trimmed) return { output: "", records: [], clear: false };
   sh.history.push(trimmed);
   const records: CmdRecord[] = []; const outs: string[] = []; let clear = false;
-  // ';' always continues; '&&' stops a segment after a failure.
-  for (const seg of trimmed.split(/;/).flatMap((s) => s.split("&&"))) {
-    let ok = true;
-    let s = seg.trim(); let redirect: { path: string; append: boolean } | null = null;
-    const m = s.match(/(>>?)\s*(\S+)\s*$/);
-    if (m) { redirect = { path: m[2], append: m[1] === ">>" }; s = s.slice(0, m.index).trim(); }
-    let stdin: string | null = null; let out = "";
-    for (const part of s.split("|")) {
-      const toks = tokenize(part.trim()); const [cmd, ...args] = toks;
-      if (!cmd) { ok = false; out = "syntax error near '|'"; break; }
-      try { out = run(sh, cmd, args, stdin); records.push({ line: trimmed, cmd, args, output: out, ok: true }); }
-      catch (e) { ok = false; out = e instanceof Err ? e.message : "error"; records.push({ line: trimmed, cmd, args, output: out, ok: false }); break; }
-      stdin = out;
+  // ';' always runs the next command; '&&' stops its own chain after a failure.
+  for (const group of trimmed.split(";")) {
+    for (const seg0 of group.split("&&")) {
+      const seg = seg0.trim();
+      if (!seg) continue;
+      let ok = true;
+      let s = seg; let redirect: { path: string; append: boolean } | null = null;
+      const m = s.match(/(>>?)\s*(\S+)\s*$/);
+      if (m) { redirect = { path: m[2], append: m[1] === ">>" }; s = s.slice(0, m.index).trim(); }
+      let stdin: string | null = null; let out = "";
+      for (const part of s.split("|")) {
+        const toks = tokenize(part.trim()); const [cmd, ...args] = toks;
+        if (!cmd) { ok = false; out = "syntax error near '|'"; break; }
+        try { out = run(sh, cmd, args, stdin); records.push({ line: trimmed, cmd, args, output: out, ok: true }); }
+        catch (e) { ok = false; out = e instanceof Err ? e.message : "error"; records.push({ line: trimmed, cmd, args, output: out, ok: false }); break; }
+        stdin = out;
+      }
+      if (ok && redirect) { try { writeFile(sh, normalize(redirect.path, sh.cwd), out, redirect.append, redirect.path); out = ""; } catch (e) { ok = false; out = (e as Error).message; } }
+      if (out === "\u0000CLEAR") { clear = true; out = ""; }
+      if (out) outs.push(out);
+      if (!ok) break;
     }
-    if (ok && redirect) { try { writeFile(sh, normalize(redirect.path, sh.cwd), out, redirect.append, redirect.path); out = ""; } catch (e) { ok = false; out = (e as Error).message; } }
-    if (out === "\u0000CLEAR") { clear = true; out = ""; }
-    if (out) outs.push(out);
-    if (!ok) break;
   }
   return { output: outs.join("\n"), records, clear };
 }
