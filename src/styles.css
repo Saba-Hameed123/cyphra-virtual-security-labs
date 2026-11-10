@@ -99,3 +99,8 @@
 @utility animate-drift { animation: drift 6s linear infinite; }
 @utility animate-rise { animation: rise linear infinite; }
 @utility animate-toast { animation: toast-in 0.3s ease-out; }
+
+@keyframes celebrate-in { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes burst { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(2.4); opacity: 0; } }
+@utility animate-celebrate { animation: celebrate-in 0.5s cubic-bezier(.2,.9,.3,1.2) both; }
+@utility animate-burst { animation: burst 1.2s ease-out infinite; }

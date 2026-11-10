@@ -1,31 +1,46 @@
 import { create } from "zustand";
-import { ACHIEVEMENTS, awardObjectives, checkAchievements, newProgress, rankFor, unlockHint, type Progress } from "./progress";
+import { ACHIEVEMENTS, awardObjectives, checkAchievements, newProgress, rankFor, summary, unlockHint, type Progress } from "./progress";
 import { taskById } from "./missions";
+import { lockReason } from "./rooms";
 import { sfx } from "./audio";
+import { supabase } from "@/integrations/supabase/client";
 
 export type Settings = { sound: boolean; mouseSens: number; moveSpeed: number; quality: "low" | "high" };
 export type Toast = { id: number; text: string; kind: "xp" | "loss" | "ach" | "rank" | "info" };
+export type Celebration = { id: number; kind: "mission" | "rank" | "badge"; title: string; sub: string };
 export type Screen = "menu" | "lab" | "dashboard" | "missions" | "challenges" | "library" | "achievements" | "leaderboard" | "settings" | "about" | "certificate" | "learn";
+export type Account = { id: string; name: string };
 
-const KEY = "cyphra.progress.v1";
+const LEGACY_KEY = "cyphra.progress.v1";
+const pkey = (uid: string) => `cyphra.progress.v2.${uid}`;
 const SKEY = "cyphra.settings.v1";
 
 const load = <T,>(k: string): T | null => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
+const isProgress = (v: unknown): v is Progress => !!v && typeof v === "object" && typeof (v as Progress).xp === "number" && Array.isArray((v as Progress).doneObjectives);
+
+let syncTimer: ReturnType<typeof setTimeout> | undefined;
 
 type State = {
+  account: Account | null;
+  authReady: boolean;
+  syncState: "idle" | "saving" | "saved" | "error";
   progress: Progress | null;
   settings: Settings;
   screen: Screen;
   toasts: Toast[];
-  terminal: { open: boolean; taskId: string | null; learn: boolean; prefill?: string };
+  celebration: Celebration | null;
+  terminal: { open: boolean; taskId: string | null; learn: boolean; review: boolean; prefill?: string };
   hydrated: boolean;
   hydrate: () => void;
+  signIn: (account: Account) => Promise<void>;
+  signOut: () => Promise<void>;
   go: (s: Screen) => void;
-  newGame: (name: string) => void;
   reset: () => void;
   save: (p: Progress) => void;
+  syncNow: () => Promise<void>;
   toast: (text: string, kind?: Toast["kind"]) => void;
-  openTerminal: (taskId: string | null, opts?: { learn?: boolean; prefill?: string }) => void;
+  celebrate: (c: Omit<Celebration, "id">) => void;
+  openTerminal: (taskId: string | null, opts?: { learn?: boolean; review?: boolean; prefill?: string }) => void;
   closeTerminal: () => void;
   completeObjectives: (taskId: string, ids: string[]) => void;
   countCommand: () => void;
@@ -35,36 +50,96 @@ type State = {
 };
 
 export const useGame = create<State>((set, get) => ({
+  account: null,
+  authReady: false,
+  syncState: "idle",
   progress: null,
   settings: { sound: true, mouseSens: 1, moveSpeed: 1, quality: "high" },
   screen: "menu",
   toasts: [],
-  terminal: { open: false, taskId: null, learn: false },
+  celebration: null,
+  terminal: { open: false, taskId: null, learn: false, review: false },
   hydrated: false,
-  hydrate: () => set({ progress: load<Progress>(KEY), settings: { ...get().settings, ...(load<Settings>(SKEY) ?? {}) }, hydrated: true }),
+  hydrate: () => {
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    set({ settings: { ...get().settings, ...(touch ? { quality: "low" as const } : {}), ...(load<Settings>(SKEY) ?? {}) }, hydrated: true });
+  },
+  /** Load this account's progress: online copy first, then this device's copy, then a legacy local save. */
+  signIn: async (account) => {
+    set({ account });
+    const { data } = await supabase.from("profiles").select("display_name, progress").eq("id", account.id).maybeSingle();
+    const name = data?.display_name || account.name;
+    const online = isProgress(data?.progress) ? data.progress : null;
+    const device = load<Progress>(pkey(account.id));
+    const legacy = load<Progress>(LEGACY_KEY);
+    let p = online ?? device ?? (legacy ? { ...legacy, name } : null) ?? newProgress(name);
+    if (online && device && device.xp > online.xp) p = device; // newer offline play on this device
+    p = { ...p, name };
+    if (legacy) localStorage.removeItem(LEGACY_KEY);
+    set({ account: { ...account, name } });
+    get().save(p);
+    await get().syncNow();
+  },
+  signOut: async () => {
+    await get().syncNow();
+    await supabase.auth.signOut();
+    set({ account: null, progress: null, screen: "menu", terminal: { ...get().terminal, open: false } });
+  },
   go: (screen) => set({ screen }),
-  newGame: (name) => { const p = newProgress(name || "Operator"); get().save(p); set({ screen: "lab" }); },
-  reset: () => { localStorage.removeItem(KEY); set({ progress: null, screen: "menu" }); },
-  save: (p) => { localStorage.setItem(KEY, JSON.stringify(p)); set({ progress: p }); },
+  reset: () => { const a = get().account; if (!a) return; get().save(newProgress(a.name)); set({ screen: "menu" }); },
+  /** Every save re-checks badges, so they unlock the moment they're earned. */
+  save: (p) => {
+    const { p: next, unlocked } = checkAchievements(p);
+    const a = get().account;
+    if (a) localStorage.setItem(pkey(a.id), JSON.stringify(next));
+    set({ progress: next });
+    unlocked.forEach(announceAch);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { void get().syncNow(); }, 1200);
+  },
+  syncNow: async () => {
+    clearTimeout(syncTimer);
+    const { account, progress } = get();
+    if (!account || !progress) return;
+    set({ syncState: "saving" });
+    const { error } = await supabase.from("profiles")
+      .update({ ...summary(progress), display_name: account.name, progress: progress as never, updated_at: new Date().toISOString() })
+      .eq("id", account.id);
+    set({ syncState: error ? "error" : "saved" });
+  },
   toast: (text, kind = "info") => {
     const id = Math.random();
     set({ toasts: [...get().toasts, { id, text, kind }] });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 3800);
   },
-  openTerminal: (taskId, opts) => { set({ terminal: { open: true, taskId, learn: !!opts?.learn, prefill: opts?.prefill } }); if (taskId && get().progress) get().save({ ...get().progress!, lastTask: taskId }); sfx("open"); },
+  celebrate: (c) => {
+    const id = Math.random();
+    set({ celebration: { ...c, id } });
+    setTimeout(() => { if (get().celebration?.id === id) set({ celebration: null }); }, 2800);
+  },
+  openTerminal: (taskId, opts) => {
+    const task = taskId ? taskById(taskId) : null;
+    const reason = task && !opts?.learn ? lockReason(get().progress, task) : null;
+    if (reason) { get().toast(`🔒 ${reason}`, "info"); sfx("bad"); return; }
+    set({ terminal: { open: true, taskId, learn: !!opts?.learn, review: !!opts?.review, prefill: opts?.prefill } });
+    if (taskId && get().progress && !opts?.learn) get().save({ ...get().progress!, lastTask: taskId });
+    sfx("open");
+  },
   closeTerminal: () => set({ terminal: { ...get().terminal, open: false } }),
-  countCommand: () => { const p = get().progress; if (!p) return; const r = checkAchievements({ ...p, commandsRun: p.commandsRun + 1 }); get().save(r.p); r.unlocked.forEach(announceAch); },
+  countCommand: () => { const p = get().progress; if (!p) return; get().save({ ...p, commandsRun: p.commandsRun + 1 }); },
   completeObjectives: (taskId, ids) => {
     const p = get().progress; const task = taskById(taskId); if (!p || !task) return;
     const before = rankFor(p.xp).index;
     const res = awardObjectives(p, task, ids);
-    const ach = checkAchievements(res.p);
-    get().save(ach.p);
+    get().save(res.p);
     res.rewards.forEach((r) => get().toast(`+${r.xp} XP · ${r.text}`, "xp"));
     if (res.rewards.length) sfx(res.taskDone ? "complete" : "xp");
-    ach.unlocked.forEach(announceAch);
-    const after = rankFor(ach.p.xp);
-    if (after.index > before) { get().toast(`Rank up: ${after.name}`, "rank"); sfx("rank"); }
+    const after = rankFor(res.p.xp);
+    if (after.index > before) {
+      get().toast(`Rank up: ${after.name}`, "rank");
+      setTimeout(() => { sfx("rank"); get().celebrate({ kind: "rank", title: "RANK UP", sub: after.name }); }, res.taskDone ? 2900 : 0);
+    }
+    if (res.taskDone) get().celebrate({ kind: "mission", title: `${task.kind === "mission" ? "MISSION" : "CHALLENGE"} COMPLETE`, sub: task.title });
   },
   takeHint: (taskId) => {
     const p = get().progress; if (!p) return 0;
@@ -78,5 +153,8 @@ export const useGame = create<State>((set, get) => ({
 
 function announceAch(id: string) {
   const a = ACHIEVEMENTS.find((x) => x.id === id);
-  if (a) { useGame.getState().toast(`Achievement unlocked: ${a.name}`, "ach"); sfx("ach"); }
+  if (!a) return;
+  const g = useGame.getState();
+  g.toast(`Badge earned: ${a.name}`, "ach"); sfx("ach");
+  if (!g.celebration) g.celebrate({ kind: "badge", title: "BADGE EARNED", sub: a.name });
 }

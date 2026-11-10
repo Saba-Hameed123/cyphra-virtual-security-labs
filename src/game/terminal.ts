@@ -12,14 +12,13 @@ export type Shell = {
   submitted: string[];
   firewall: Firewall;
   sudo: boolean;
-  /** Restricts which subtree may reveal CYPHRA{...} flags via recursive search; set per task. */
-  scope?: string;
 };
 
 export type CmdRecord = { line: string; cmd: string; args: string[]; output: string; ok: boolean };
 
-export const newShell = (): Shell => ({
-  fs: createFS(),
+/** Each task gets its own sandbox; only that task's hidden flag exists in it. */
+export const newShell = (taskId?: string): Shell => ({
+  fs: createFS(taskId),
   cwd: HOME,
   history: [],
   procs: [
@@ -50,7 +49,7 @@ const MAN: Record<string, string> = {
   find: "find files: find PATH -name PATTERN [-type f|d]", chmod: "change mode: chmod 755 file | chmod +x file",
   ps: "list processes (aux)", kill: "terminate process: kill PID", ping: "test reachability (simulated)",
   netstat: "network connections (simulated)", ss: "socket statistics (simulated)", submit: "submit a flag: submit CYPHRA{...}",
-  ufw: "simulated firewall (active in this lab): ufw deny from IP | ufw deny out to IP | ufw status. Inbound rules block traffic from a source; outbound rules block traffic to a destination. Changes apply only to this sandbox.",
+  sudo: "run one command as admin (simulated): sudo cat /var/log/auth.log", ufw: "simulated firewall (active in this lab): ufw deny from IP | ufw deny out to IP | ufw status. Inbound rules block traffic from a source; outbound rules block traffic to a destination. Changes apply only to this sandbox.",
 };
 
 function tokenize(s: string): string[] {
@@ -89,13 +88,9 @@ class Err extends Error {}
 
 /** Owner-read-only files need sudo (simulated). */
 function canRead(sh: Shell, n: FNode) {
-  return sh.sudo || n.owner !== "root" || n.mode[1] === "r" || n.mode[4] === "r" || n.mode[7] === "r";
+  return sh.sudo || n.owner !== "root" || n.mode[6] === "r";
 }
-/** A CYPHRA{...} flag only surfaces through recursive search inside the active task's scope. */
-function flagVisible(sh: Shell, path: string, content: string) {
-  if (!content.includes("CYPHRA{")) return true;
-  return !!sh.scope && path.startsWith(sh.scope);
-}
+
 
 function run(sh: Shell, cmd: string, args: string[], stdin: string | null): string {
   const R = (p: string) => normalize(p, sh.cwd);
@@ -128,8 +123,6 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
     case "date": return new Date().toString();
     case "uname": return flags.has("a") ? "Linux cyphra-lab 6.8.0-cyphra #1 SMP x86_64 GNU/Linux" : "Linux";
     case "echo": return args.join(" ");
-    // Friendly parse note for `echo>'CYPHRA'` style input: the shell sees one word, so
-    // the redirect never fires. The executor hints at the fix (see execute()).
     case "clear": return "\u0000CLEAR";
     case "history": return sh.history.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join("\n");
     case "help": return "Available commands:\n" + COMMANDS.join("  ") + "\nType 'man <command>' for details. All commands are simulated safely.";
@@ -220,7 +213,7 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
       const re = ni >= 0 ? globRe(args[ni + 1] ?? "*") : null; const ty = ti >= 0 ? args[ti + 1] : null;
       const root = need(start); const res: string[] = [];
       const walk = (n: FNode, path: string) => {
-        if ((!re || re.test(n.name)) && (!ty || (ty === "d") === (n.type === "dir")) && (n.type === "dir" || flagVisible(sh, path, n.content ?? ""))) res.push(path);
+        if ((!re || re.test(n.name)) && (!ty || (ty === "d") === (n.type === "dir"))) res.push(path);
         if (n.type === "dir") for (const k of Object.keys(n.children!).sort()) walk(n.children![k], path.replace(/\/$/, "") + "/" + k);
       };
       walk(root, start); return res.join("\n");
@@ -232,7 +225,7 @@ function run(sh: Shell, cmd: string, args: string[], stdin: string | null): stri
       if (!files.length) { if (stdin === null) throw new Err("grep: no input. Provide a file or pipe text in."); srcs.push(["", stdin]); }
       for (const p of files) {
         const n = need(p);
-        if (n.type === "dir") { if (!flags.has("r")) throw new Err(`grep: ${p}: Is a directory`); const walk = (x: FNode, pa: string) => { if (x.type === "file") { const c = x.content ?? ""; if (canRead(sh, x) && flagVisible(sh, pa, c)) srcs.push([pa, c]); } else for (const k in x.children) walk(x.children[k], pa + "/" + k); }; walk(n, p.replace(/\/$/, "")); }
+        if (n.type === "dir") { if (!flags.has("r")) throw new Err(`grep: ${p}: Is a directory`); const walk = (x: FNode, pa: string) => { if (x.type === "file") { const c = x.content ?? ""; if (canRead(sh, x)) srcs.push([pa, c]); } else for (const k in x.children) walk(x.children[k], pa + "/" + k); }; walk(n, p.replace(/\/$/, "")); }
         else { if (!canRead(sh, n)) throw new Err(`grep: ${p}: Permission denied${sh.sudo ? "" : " — admin-only file. Try: sudo grep " + pat + " " + p}`); srcs.push([p, n.content ?? ""]); }
       }
       const multi = srcs.length > 1; const out: string[] = []; let count = 0;
@@ -329,24 +322,29 @@ export function execute(sh: Shell, line: string): { output: string; records: Cmd
   if (!trimmed) return { output: "", records: [], clear: false };
   sh.history.push(trimmed);
   const records: CmdRecord[] = []; const outs: string[] = []; let clear = false;
-  // ';' always continues; '&&' stops a segment after a failure.
-  for (const seg of trimmed.split(/;/).flatMap((s) => s.split("&&"))) {
-    let ok = true;
-    let s = seg.trim(); let redirect: { path: string; append: boolean } | null = null;
-    const m = s.match(/(>>?)\s*(\S+)\s*$/);
-    if (m) { redirect = { path: m[2], append: m[1] === ">>" }; s = s.slice(0, m.index).trim(); }
-    let stdin: string | null = null; let out = "";
-    for (const part of s.split("|")) {
-      const toks = tokenize(part.trim()); const [cmd, ...args] = toks;
-      if (!cmd) { ok = false; out = "syntax error near '|'"; break; }
-      try { out = run(sh, cmd, args, stdin); records.push({ line: trimmed, cmd, args, output: out, ok: true }); }
-      catch (e) { ok = false; out = e instanceof Err ? e.message : "error"; records.push({ line: trimmed, cmd, args, output: out, ok: false }); break; }
-      stdin = out;
+  // ';' always runs the next command; '&&' stops its own chain after a failure.
+  for (const group of trimmed.split(";")) {
+    for (const seg0 of group.split("&&")) {
+      const seg = seg0.trim();
+      if (!seg) continue;
+      let ok = true;
+      let s = seg; let redirect: { path: string; append: boolean } | null = null;
+      const m = s.match(/(>>?)\s*(\S+)\s*$/);
+      if (m) { redirect = { path: m[2], append: m[1] === ">>" }; s = s.slice(0, m.index).trim(); }
+      let stdin: string | null = null; let out = "";
+      for (const part of s.split("|")) {
+        const toks = tokenize(part.trim()); const [cmd, ...args] = toks;
+        if (!cmd) { ok = false; out = "syntax error near '|'"; break; }
+        const [rc, ra] = cmd === "sudo" && args[0] ? [args[0], args.slice(1)] : [cmd, args];
+        try { out = run(sh, cmd, args, stdin); records.push({ line: trimmed, cmd: rc, args: ra, output: out, ok: true }); }
+        catch (e) { ok = false; out = e instanceof Err ? e.message : "error"; records.push({ line: trimmed, cmd: rc, args: ra, output: out, ok: false }); break; }
+        stdin = out;
+      }
+      if (ok && redirect) { try { writeFile(sh, normalize(redirect.path, sh.cwd), out, redirect.append, redirect.path); out = ""; } catch (e) { ok = false; out = (e as Error).message; } }
+      if (out === "\u0000CLEAR") { clear = true; out = ""; }
+      if (out) outs.push(out);
+      if (!ok) break;
     }
-    if (ok && redirect) { try { writeFile(sh, normalize(redirect.path, sh.cwd), out, redirect.append, redirect.path); out = ""; } catch (e) { ok = false; out = (e as Error).message; } }
-    if (out === "\u0000CLEAR") { clear = true; out = ""; }
-    if (out) outs.push(out);
-    if (!ok) break;
   }
   return { output: outs.join("\n"), records, clear };
 }

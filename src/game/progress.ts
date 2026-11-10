@@ -32,7 +32,16 @@ export type Progress = {
   commandsRun: number;
   lastTask?: string;
   certId?: string;
+  tutorialDone?: boolean;
 };
+
+/** Public leaderboard summary derived from progress (never trusted from elsewhere). */
+export const summary = (p: Progress) => ({
+  xp: Math.max(0, Math.round(p.xp)),
+  missions_done: MISSIONS.filter((m) => p.done[m.id]).length,
+  challenges_done: CHALLENGES.filter((c) => p.done[c.id]).length,
+  badges: ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length,
+});
 
 export const newProgress = (name = "Operator"): Progress => ({
   name, created: Date.now(), xp: 0, doneObjectives: [], done: {}, hints: {}, achievements: {}, favorites: [], recent: [], commandsRun: 0,
