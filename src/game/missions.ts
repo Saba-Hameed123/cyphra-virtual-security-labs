@@ -173,10 +173,10 @@ MISSIONS.push({
   id: "m11", kind: "mission", index: 11, title: "Trace & Block the Attacker", room: "Network Operations Center",
   story: "SSH logs show repeated failed logins followed by a root login. Correlate that source IP with the foreign socket, then contain traffic in both directions. An IP is a lead, not proof of a person's identity; this lab uses scripted evidence.",
   outcomes: ["Distinguish your local IP from a remote IP", "Correlate authentication logs and sockets", "Block inbound and outbound traffic", "Verify containment without blocking the gateway"],
-  instructions: "Run ip addr to find your own IP. Search /var/log/auth.log for FAILED and compare it with ss -tunap. Block the confirmed attacker using ufw deny from IP and ufw deny out to IP, then verify with ufw status. This lab's firewall is already active; all rules and connections are simulated, not changes to your computer.",
+  instructions: "Run ip addr to find your own IP. The login log is admin-only, so search it with sudo grep FAILED /var/log/auth.log and compare it with ss -tunap. Never block your own router (10.0.0.1). Block the confirmed attacker using ufw deny from IP and ufw deny out to IP, then verify with ufw status. This lab's firewall is already active; all rules and connections are simulated, not changes to your computer.",
   objectives: [
     { id: "m11o1", text: "Find your local IP with ip addr", tier: "basic", check: (r) => is(r, "ip") && r.args[0] === "addr" && outHas(r, LAB_IP) },
-    { id: "m11o2", text: "Find the repeated source IP in FAILED SSH logins", tier: "intermediate", check: (r) => is(r, "grep") && r.args.includes("/var/log/auth.log") && outHas(r, "FAILED") && outHas(r, ATTACKER_IP) },
+    { id: "m11o2", text: "Find the repeated source IP in FAILED SSH logins (admin-only log: use sudo)", tier: "intermediate", check: (r) => is(r, "grep") && r.args.includes("/var/log/auth.log") && outHas(r, "FAILED") && outHas(r, ATTACKER_IP) },
     { id: "m11o3", text: "Correlate the attacker IP with the foreign socket", tier: "intermediate", check: (r) => (is(r, "ss") || is(r, "netstat")) && outHas(r, `${ATTACKER_IP}:6667`) },
     { id: "m11o4", text: "Block inbound traffic from the attacker (ufw deny from IP)", tier: "advanced", check: (r, sh) => is(r, "ufw") && r.args.join(" ") === `deny from ${ATTACKER_IP}` && sh.firewall.inbound.includes(ATTACKER_IP) },
     { id: "m11o5", text: "Block outbound traffic to the attacker (ufw deny out to IP)", tier: "advanced", check: (r, sh) => is(r, "ufw") && r.args.join(" ") === `deny out to ${ATTACKER_IP}` && sh.firewall.outbound.includes(ATTACKER_IP) },
@@ -185,8 +185,8 @@ MISSIONS.push({
   ],
   hints: [
     "ip addr shows your own address, not the attacker. Compare repeated FAILED logins and the successful root login with the Foreign Address column in ss.",
-    "grep FAILED /var/log/auth.log → ss -tunap. Inbound blocks the source; outbound blocks the destination. Verify both with ufw status. A firewall block does not terminate the backdoor process.",
-    "ip addr → grep FAILED /var/log/auth.log → ss -tunap → ufw deny from 185.220.101.7 → ufw deny out to 185.220.101.7 → ufw status. Optional: netstat -tunap → ping 10.0.0.1",
+    "The pattern: sudo grep WORD FILE reads an admin-only log; ss -tunap lists live sockets. Inbound blocks the source; outbound blocks the destination. Verify both with ufw status. A firewall block does not terminate the backdoor process.",
+    "ip addr → sudo grep FAILED /var/log/auth.log → ss -tunap → ufw deny from 185.220.101.7 → ufw deny out to 185.220.101.7 → ufw status. Optional: netstat -tunap → ping 10.0.0.1",
   ],
 });
 
