@@ -35,7 +35,25 @@ const authLog = [
   "Nov 08 03:01:10 cyphra CRON[1001]: session opened for user root",
 ].join("\n");
 
-export function createFS(): FNode {
+/** Hidden flag files and the task that owns each. Other tasks' sandboxes never contain them. */
+export const FLAG_FILES: Record<string, string> = {
+  m10: "/opt/vault/.core/flag.txt",
+  c2: "/challenges/hidden/.deep/.deeper/.flag",
+  c5: "/challenges/evidence/.carved/deleted_note.txt",
+};
+
+export function createFS(taskId?: string): FNode {
+  const root = buildFS();
+  for (const [owner, path] of Object.entries(FLAG_FILES)) {
+    if (owner === taskId) continue;
+    const [pp, nm] = parentOf(path);
+    const parent = getNode(root, pp);
+    if (parent?.children) delete parent.children[nm];
+  }
+  return root;
+}
+
+function buildFS(): FNode {
   return d("/", [
     d("bin", [], "rwxr-xr-x", "root"),
     d("etc", [
