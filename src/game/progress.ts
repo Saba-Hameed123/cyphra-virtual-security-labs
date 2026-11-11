@@ -33,6 +33,8 @@ export type Progress = {
   lastTask?: string;
   certId?: string;
   tutorialDone?: boolean;
+  /** Chosen option per scenario question (task id → option index). */
+  quiz?: Record<string, number>;
 };
 
 /** Public leaderboard summary derived from progress (never trusted from elsewhere). */
