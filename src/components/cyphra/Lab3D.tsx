@@ -164,12 +164,11 @@ function World({ quality, locked }: { quality: "low" | "high"; locked: boolean[]
           {i > 0 && locked[i] && (
             <group position={[i * RW - RW / 2, 0, 0]}>
               <mesh position={[0, 1.8, 0]}><boxGeometry args={[0.12, 3.6, 3.2]} /><meshBasicMaterial color="#ef4444" transparent opacity={0.28} toneMapped={false} /></mesh>
-              {[-1, 1].map((k) => (
-                <group key={k} rotation-y={(k * Math.PI) / 2} position={[k * -0.08, 0, 0]}>
-                  <Text position={[0, 2.0, 0]} fontSize={0.26} color="#fca5a5" anchorX="center">🔒 LOCKED</Text>
-                  <Text position={[0, 1.6, 0]} fontSize={0.15} maxWidth={2.8} textAlign="center" color="#e5e7eb" anchorX="center">{`Finish this room's missions to open ${ROOMS[i].name}`}</Text>
-                </group>
-              ))}
+              {/* One sign, facing the room you're coming from, so nothing shows through the glass mirrored. */}
+              <group rotation-y={-Math.PI / 2} position={[-0.12, 0, 0]}>
+                <Text position={[0, 2.25, 0]} fontSize={0.26} color="#fca5a5" anchorX="center" anchorY="middle">LOCKED</Text>
+                <Text position={[0, 1.8, 0]} fontSize={0.14} maxWidth={2.6} lineHeight={1.25} textAlign="center" color="#e5e7eb" anchorX="center" anchorY="top">{`Finish this room's missions to open the ${ROOMS[i].name}`}</Text>
+              </group>
             </group>
           )}
         </group>
@@ -217,39 +216,6 @@ function Player({ onNear, onRoom, paused }: { onNear: (id: string | null) => voi
   return null;
 }
 
-// A few background analysts so the lab feels lived in: some walk, some work at side desks.
-const CREW = [
-  { room: 0, x: -3.5, z: 3.5, walk: 0, color: "#38bdf8" },
-  { room: 1, x: 0, z: 2.5, walk: 3.5, color: "#a78bfa" },
-  { room: 2, x: 3, z: 3.6, walk: 0, color: "#34d399" },
-  { room: 4, x: -2, z: 2.2, walk: 4, color: "#f472b6" },
-  { room: 5, x: 2, z: 3.4, walk: 0, color: "#fbbf24" },
-];
-function Person({ x, z, walk, color, seed }: { x: number; z: number; walk: number; color: string; seed: number }) {
-  const g = useRef<THREE.Group>(null); const arm = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime * 0.5 + seed;
-    if (!g.current) return;
-    if (walk) { const p = Math.sin(t); g.current.position.x = x + p * walk; g.current.rotation.y = Math.cos(t) > 0 ? Math.PI / 2 : -Math.PI / 2; g.current.position.y = Math.abs(Math.sin(t * 8)) * 0.04; }
-    else if (arm.current) arm.current.rotation.x = -1.1 + Math.sin(t * 9) * 0.12; // typing
-  });
-  return (
-    <group ref={g} position={[x, 0, z]} rotation-y={walk ? 0 : Math.PI}>
-      <mesh position={[0, 0.45, 0]}><cylinderGeometry args={[0.13, 0.15, 0.9, 10]} /><meshStandardMaterial color="#1e293b" roughness={0.8} /></mesh>
-      <mesh position={[0, 1.15, 0]}><capsuleGeometry args={[0.22, 0.45, 4, 10]} /><meshStandardMaterial color={color} roughness={0.6} /></mesh>
-      <mesh position={[0, 1.72, 0]}><sphereGeometry args={[0.17, 14, 12]} /><meshStandardMaterial color="#e2b48c" roughness={0.7} /></mesh>
-      <mesh ref={arm} position={[0.27, 1.2, 0]} rotation-x={walk ? 0 : -1.1}><capsuleGeometry args={[0.06, 0.4, 3, 6]} /><meshStandardMaterial color={color} /></mesh>
-      {!walk && (
-        <mesh position={[0, 0.75, -0.55]}><boxGeometry args={[1, 0.06, 0.5]} /><meshStandardMaterial color="#1b2536" metalness={0.6} roughness={0.35} /></mesh>
-      )}
-    </group>
-  );
-}
-function Crew({ quality }: { quality: "low" | "high" }) {
-  const list = quality === "high" ? CREW : CREW.slice(0, 3);
-  return <>{list.map((c, i) => <Person key={i} x={c.room * RW + c.x} z={c.z} walk={c.walk} color={c.color} seed={i * 1.7} />)}</>;
-}
-
 function Ready() {
   const done = useRef(false);
   useFrame(() => { if (!done.current) { done.current = true; document.querySelector("[data-lab]")?.setAttribute("data-scene-ready", "1"); } });
@@ -268,7 +234,6 @@ export function Lab3D({ paused, onNear, onRoom }: { paused: boolean; onNear: (id
         onClick={() => { if (!paused && canvasEl && window.matchMedia("(pointer: fine)").matches) canvasEl.requestPointerLock?.(); }}>
         <World quality={quality} locked={locked} />
         {LAYOUT.stations.map((s) => { const t = taskById(s.id)!; return <Workstation key={s.id} s={s} done={!!progress?.done[s.id]} locked={!isUnlocked(progress, t)} active={s.id === nextId} />; })}
-        <Crew quality={quality} />
         <Player paused={paused} onNear={onNear} onRoom={onRoom} />
         <Ready />
       </Canvas>
