@@ -9,3 +9,5 @@
 - [ ] Add tutorial, story, mission summaries, review mode, completion/rank polish, and mobile/readability fixes.
 - [ ] Fix Learn Mode failure and 3D label overlap; place mission numbers on computer screens.
 - [ ] Ordered mission unlocks (Mission N needs Mission N-1); rooms stay locked until the previous room's missions are done.
+- [ ] Remove the background people; fix overlapping text on doors.
+- [ ] Add a scenario-based question to every mission and challenge.
