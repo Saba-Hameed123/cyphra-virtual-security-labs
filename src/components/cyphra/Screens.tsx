@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as Icons from "lucide-react";
 import { ArrowLeft, Play, Star, Search, Lock, CheckCircle2, Printer, Download } from "lucide-react";
 import { useGame, type Screen } from "@/game/store";
+import { isUnlocked, lockReason } from "@/game/rooms";
+import { supabase } from "@/integrations/supabase/client";
 import { CHALLENGES, MISSIONS, type Task } from "@/game/missions";
 import { ACHIEVEMENTS, RANKS, certificateUnlocked, rankFor } from "@/game/progress";
 import { CATEGORIES, LIBRARY } from "@/game/library";
@@ -24,19 +26,19 @@ export function Shell({ title, children }: { title: string; children: React.Reac
 const Panel = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={"glass rounded-xl p-5 " + className}>{children}</div>;
 
 export function MainMenu() {
-  const { progress, go, newGame, openTerminal } = useGame();
-  const [confirm, setConfirm] = useState(false);
-  const [name, setName] = useState("");
+  const { progress, account, go, openTerminal, signOut, syncState } = useGame();
+  const [confirm, setConfirm] = useState<null | "new" | "switch">(null);
   const items: [string, () => void, boolean?][] = [
-    ["Start New Game", () => setConfirm(true)],
     ["Continue Game", () => go("lab"), !progress],
+    ["Start New Game (new player)", () => setConfirm("new")],
+    ["Switch Player", () => setConfirm("switch")],
     ["Learn Mode", () => openTerminal(null, { learn: true })],
     ["Mission Selection", () => go("missions")],
     ["Cyber Challenges", () => go("challenges")],
     ["Command Library", () => go("library")],
     ["Player Dashboard", () => go("dashboard")],
     ["Achievements", () => go("achievements")],
-    ["Leaderboard", () => go("leaderboard")],
+    ["Online Leaderboard", () => go("leaderboard")],
     ["Settings", () => go("settings")],
     ["About", () => go("about")],
   ];
@@ -48,15 +50,16 @@ export function MainMenu() {
           <span key={i} className="animate-rise absolute block h-1 w-1 rounded-full bg-primary" style={{ left: `${(i * 37) % 100}%`, animationDuration: `${8 + (i % 7) * 2}s`, animationDelay: `${-i * 1.3}s`, opacity: 0.5 }} />
         ))}
       </div>
-      <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-10 p-6 md:grid-cols-2">
+      <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-8 p-6 md:grid-cols-2">
         <div>
           <Logo size={72} />
-          <p className="mt-8 max-w-md text-muted-foreground">A 3D cybersecurity academy. Walk the lab, jack into terminals, and learn real Linux skills through {MISSIONS.length} missions and {CHALLENGES.length} live-fire challenges — all inside a safe simulation.</p>
-          {progress && <p className="mt-4 font-mono text-sm text-green">Saved operator: {progress.name} · {progress.xp} XP · {rankFor(progress.xp).name}</p>}
+          <p className="mt-8 max-w-md text-muted-foreground">You're a new analyst at CYPHRA Academy. Last night an intruder broke into the lab's servers. Follow their trail through {MISSIONS.length} missions and {CHALLENGES.length} live-fire challenges — each one uncovers the next clue.</p>
+          {progress && <p className="mt-4 font-mono text-sm text-green">Signed in as {account?.name} · {progress.xp} XP · {rankFor(progress.xp).name} <span className="text-muted-foreground">· {syncState === "error" ? "offline, will retry" : "saved online"}</span></p>}
+          <p className="mt-2 max-w-md text-xs text-muted-foreground">The terminal is fully simulated — nothing you type touches your real computer.</p>
         </div>
         <nav className="glass clip-corner space-y-1 p-4">
           {items.map(([label, fn, disabled]) => (
-            <button key={label} disabled={disabled} onClick={fn} className="group flex w-full items-center justify-between rounded px-4 py-2.5 text-left font-display tracking-wider transition hover:bg-primary/10 hover:text-primary disabled:opacity-30">
+            <button key={label} disabled={disabled} onClick={fn} className="group flex w-full items-center justify-between rounded px-4 py-2 text-left font-display tracking-wider transition hover:bg-primary/10 hover:text-primary disabled:opacity-30">
               {label}<span className="font-mono text-xs opacity-0 group-hover:opacity-100">&gt;_</span>
             </button>
           ))}
@@ -64,12 +67,11 @@ export function MainMenu() {
       </div>
       {confirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur">
-          <form className="glass w-full max-w-sm space-y-4 rounded-xl p-6" onSubmit={(e) => { e.preventDefault(); newGame(name.trim()); }}>
-            <h2 className="font-display text-xl font-bold">New operator</h2>
-            {progress && <p className="rounded bg-destructive/10 p-2 text-sm text-destructive">This replaces your saved progress ({progress.xp} XP).</p>}
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="Operator name" className="w-full rounded border bg-background px-3 py-2 outline-none focus:border-primary" />
-            <div className="flex gap-2"><button className="flex-1 rounded bg-primary py-2 font-bold text-primary-foreground">Start</button><button type="button" onClick={() => setConfirm(false)} className="flex-1 rounded border py-2">Cancel</button></div>
-          </form>
+          <div className="glass w-full max-w-sm space-y-4 rounded-xl p-6">
+            <h2 className="font-display text-xl font-bold">{confirm === "new" ? "Start a new game" : "Switch player"}</h2>
+            <p className="text-sm text-muted-foreground">{account?.name}'s progress stays saved and stays on the leaderboard. You'll go to the sign-in screen to {confirm === "new" ? "register a new player with their own email" : "sign in as another saved player"}.</p>
+            <div className="flex gap-2"><button onClick={() => void signOut()} className="flex-1 rounded bg-primary py-2 font-bold text-primary-foreground">Continue</button><button onClick={() => setConfirm(null)} className="flex-1 rounded border py-2">Cancel</button></div>
+          </div>
         </div>
       )}
     </div>
@@ -129,23 +131,25 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
     <div className="grid gap-4 md:grid-cols-2">
       {tasks.map((t) => {
         const d = progress.done[t.id]; const n = t.objectives.filter((o) => progress.doneObjectives.includes(o.id)).length;
+        const locked = !isUnlocked(progress, t);
         return (
-          <Panel key={t.id} className={d ? "border-green/40" : ""}>
+          <Panel key={t.id} className={d ? "border-green/40" : locked ? "opacity-60" : ""}>
             <div className="flex items-start justify-between">
               <div><div className="font-mono text-xs text-primary">{t.kind === "mission" ? `MISSION ${t.index}` : `CHALLENGE ${t.index}`} · {t.room}</div><h3 className="font-display text-xl font-bold">{t.title}</h3></div>
-              {d && <CheckCircle2 className="h-6 w-6 text-green" />}
+              {d ? <CheckCircle2 className="h-6 w-6 text-green" /> : locked && <Lock className="h-5 w-5 text-muted-foreground" />}
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{t.story}</p>
             <div className="mt-3 h-1.5 overflow-hidden rounded bg-muted"><div className="h-full bg-green" style={{ width: `${(n / t.objectives.length) * 100}%` }} /></div>
             <div className="mt-3 flex items-center justify-between text-xs"><span className="text-muted-foreground">{n}/{t.objectives.length} objectives · hints {progress.hints[t.id] ?? 0}/3</span>
-              <button onClick={() => openTerminal(t.id)} className="rounded bg-primary px-3 py-1.5 font-bold text-primary-foreground">{d ? "Replay" : "Launch terminal"}</button></div>
+              {locked ? <span className="flex items-center gap-1 text-muted-foreground"><Lock className="h-3 w-3" /> {lockReason(progress, t)}</span>
+                : <div className="flex gap-2">{d && <button onClick={() => openTerminal(t.id, { review: true })} className="rounded border border-accent/50 px-3 py-1.5 text-accent">Review</button>}<button onClick={() => openTerminal(t.id)} className="rounded bg-primary px-3 py-1.5 font-bold text-primary-foreground">{d ? "Replay" : "Launch terminal"}</button></div>}</div>
           </Panel>
         );
       })}
     </div>
   );
 }
-export const MissionsScreen = () => <Shell title="MISSIONS"><p className="mb-4 text-sm text-muted-foreground">Launch any mission here, or find its workstation in the 3D lab.</p><TaskGrid tasks={MISSIONS} /></Shell>;
+export const MissionsScreen = () => <Shell title="MISSIONS"><p className="mb-4 text-sm text-muted-foreground">Missions unlock in order. Finished ones can be replayed, or reviewed without hints to test your memory.</p><TaskGrid tasks={MISSIONS} /></Shell>;
 export const ChallengesScreen = () => <Shell title="CYBER CHALLENGES"><p className="mb-4 text-sm text-muted-foreground">Isolated, simulated scenarios. +150 XP each, +50 for hidden flags.</p><TaskGrid tasks={CHALLENGES} /></Shell>;
 
 export function LibraryScreen() {
@@ -196,16 +200,32 @@ export function AchievementsScreen() {
   );
 }
 
+type Row = { id: string; display_name: string; xp: number; missions_done: number; challenges_done: number; badges: number };
 export function LeaderboardScreen() {
-  const { progress } = useGame(); const [tab, setTab] = useState("Overall");
-  const rows = progress ? [{ name: progress.name, xp: progress.xp, missions: MISSIONS.filter((m) => progress.done[m.id]).length, ch: CHALLENGES.filter((m) => progress.done[m.id]).length, ach: Object.keys(progress.achievements).length }] : [];
+  const { account, syncNow } = useGame(); const [tab, setTab] = useState<"xp" | "missions_done" | "challenges_done" | "badges">("xp");
+  const [rows, setRows] = useState<Row[] | null>(null); const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      await syncNow();
+      const { data, error } = await supabase.from("profiles").select("id, display_name, xp, missions_done, challenges_done, badges").order("xp", { ascending: false }).limit(200);
+      if (!live) return;
+      if (error) setErr(true); else setRows(data ?? []);
+    })();
+    return () => { live = false; };
+  }, [syncNow]);
+  const sorted = [...(rows ?? [])].sort((a, b) => b[tab] - a[tab] || b.xp - a.xp);
+  const tabs: [typeof tab, string][] = [["xp", "Highest XP"], ["missions_done", "Most Missions"], ["challenges_done", "Top Challenges"], ["badges", "Most Badges"]];
   return (
     <Shell title="LEADERBOARD">
-      <div className="mb-4 rounded border border-accent/50 bg-accent/10 p-3 text-sm"><b className="text-accent">LOCAL</b> — Online multiplayer isn't connected yet, so this board only shows profiles saved on this device. No online players are shown.</div>
-      <div className="mb-3 flex flex-wrap gap-2">{["Overall", "Highest XP", "Most Missions", "Top Challenges"].map((t) => <button key={t} onClick={() => setTab(t)} className={"rounded-full border px-3 py-1 text-xs " + (tab === t ? "border-primary text-primary" : "")}>{t}</button>)}</div>
-      <Panel>
-        <table className="w-full text-sm"><thead className="text-left font-mono text-xs text-muted-foreground"><tr><th>#</th><th>Player</th><th>Rank</th><th>XP</th><th>Missions</th><th>Challenges</th><th>Badges</th></tr></thead>
-          <tbody>{rows.length ? rows.map((r, i) => <tr key={i} className="border-t"><td className="py-2">{i + 1}</td><td>{r.name}</td><td>{rankFor(r.xp).name}</td><td>{r.xp}</td><td>{r.missions}</td><td>{r.ch}</td><td>{r.ach}</td></tr>) : <tr><td colSpan={7} className="py-4 text-muted-foreground">No local profiles yet.</td></tr>}</tbody></table>
+      <div className="mb-4 rounded border border-primary/40 bg-primary/10 p-3 text-sm"><b className="text-primary">ONLINE</b> — every registered player, highest score first. Only names and scores are shown; emails are never public.</div>
+      <div className="mb-3 flex flex-wrap gap-2">{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={"rounded-full border px-3 py-1 text-xs " + (tab === k ? "border-primary text-primary" : "")}>{l}</button>)}</div>
+      <Panel className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-sm"><thead className="text-left font-mono text-xs text-muted-foreground"><tr><th>#</th><th>Player</th><th>Rank</th><th>XP</th><th>Missions</th><th>Challenges</th><th>Badges</th></tr></thead>
+          <tbody>{err ? <tr><td colSpan={7} className="py-4 text-destructive">Couldn't load the leaderboard. Check your connection and try again.</td></tr>
+            : !rows ? <tr><td colSpan={7} className="py-4 text-muted-foreground">Loading players…</td></tr>
+            : sorted.length ? sorted.map((r, i) => <tr key={r.id} className={"border-t " + (r.id === account?.id ? "bg-primary/10 text-primary" : "")}><td className="py-2">{i + 1}</td><td>{r.display_name}{r.id === account?.id && " (you)"}</td><td>{rankFor(r.xp).name}</td><td>{r.xp}</td><td>{r.missions_done}/{MISSIONS.length}</td><td>{r.challenges_done}/{CHALLENGES.length}</td><td>{r.badges}</td></tr>)
+            : <tr><td colSpan={7} className="py-4 text-muted-foreground">No players yet.</td></tr>}</tbody></table>
       </Panel>
     </Shell>
   );
@@ -230,7 +250,7 @@ export function SettingsScreen() {
           </ul>
           <div className="mt-6 border-t pt-4">
             {!confirm ? <button disabled={!progress} onClick={() => setConfirm(true)} className="rounded border border-destructive px-4 py-2 text-destructive disabled:opacity-40">Reset progress</button>
-              : <div className="space-y-2"><p className="text-sm">Delete all XP, missions and achievements?</p><div className="flex gap-2"><button onClick={() => { reset(); setConfirm(false); }} className="rounded bg-destructive px-4 py-2 text-destructive-foreground">Yes, reset</button><button onClick={() => setConfirm(false)} className="rounded border px-4 py-2">Cancel</button></div></div>}
+              : <div className="space-y-2"><p className="text-sm">Start this player over? This deletes their XP, missions and badges, including their leaderboard score.</p><div className="flex gap-2"><button onClick={() => { reset(); setConfirm(false); }} className="rounded bg-destructive px-4 py-2 text-destructive-foreground">Yes, reset</button><button onClick={() => setConfirm(false)} className="rounded border px-4 py-2">Cancel</button></div></div>}
           </div>
         </Panel>
       </div>
@@ -244,7 +264,9 @@ export const AboutScreen = () => (
       <Logo size={56} />
       <p>CYPHRA is an educational cybersecurity game. Every terminal, file, process and network connection is simulated in your browser — nothing runs on your real computer.</p>
       <p className="text-muted-foreground">Ranks: {RANKS.map((r) => `${r.name} (${r.min}+)`).join(" · ")}</p>
-      <p className="text-muted-foreground">Progress is saved on this device. Online leaderboards and multiplayer are not connected yet.</p>
+      <p className="text-muted-foreground">Progress is saved to your player account, so it survives clearing the browser or switching devices. The leaderboard is online and shows player names and scores only — your email stays confidential.</p>
+      <p className="rounded border border-green/40 bg-green/5 p-3 text-sm"><b className="text-green">Safety:</b> the terminal is a simulation. Commands like rm, kill or ufw only change the game's pretend computer, never yours.</p>
+
     </Panel>
   </Shell>
 );
@@ -253,10 +275,12 @@ function hash(s: string) { let h = 2166136261; for (const c of s) { h ^= c.charC
 
 export function CertificateScreen() {
   const { progress, go, save } = useGame();
+  useEffect(() => {
+    if (progress && certificateUnlocked(progress) && !progress.certId) save({ ...progress, certId: "CYP-" + hash(progress.name + progress.created) + "-" + new Date().getFullYear() });
+  }, [progress, save]);
   if (!progress) return <Shell title="CERTIFICATE">{needProfile(progress, go)}</Shell>;
   if (!certificateUnlocked(progress)) return <Shell title="CERTIFICATE"><Panel><Lock className="mb-2 h-6 w-6 text-muted-foreground" />Complete all {MISSIONS.length} main missions to unlock your certificate ({MISSIONS.filter((m) => progress.done[m.id]).length}/{MISSIONS.length} done).</Panel></Shell>;
   const certId = progress.certId ?? `CYP-${hash(progress.name + progress.created)}-${new Date().getFullYear()}`;
-  if (!progress.certId) save({ ...progress, certId });
   const dateDone = new Date(Math.max(...MISSIONS.map((m) => progress.done[m.id].at))).toLocaleDateString(undefined, { dateStyle: "long" });
   const rk = rankFor(progress.xp).name;
   async function pdf() {
