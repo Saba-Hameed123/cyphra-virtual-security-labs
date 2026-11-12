@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Lab3D, ROOMS, input, playRoomSound } from "./Lab3D";
 import { useGame } from "@/game/store";
-import { CHALLENGES, MISSIONS, taskById } from "@/game/missions";
+import { taskById } from "@/game/missions";
+import { nextTask, lockReason } from "@/game/rooms";
 import { rankFor } from "@/game/progress";
 import { resetShell } from "./TerminalPanel";
 import { Monitor, Pause } from "lucide-react";
 
 export function GameView() {
-  const { progress, terminal, go, openTerminal, toast } = useGame();
+  const { progress, terminal, go, openTerminal, toast, save } = useGame();
+  const [tutStep, setTutStep] = useState(0);
   const [near, setNear] = useState<string | null>(null);
   const [room, setRoom] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -21,11 +23,13 @@ export function GameView() {
     return () => { document.removeEventListener("pointerlockchange", onLock); window.removeEventListener("keydown", onKey); document.exitPointerLock?.(); };
   }, []);
 
-  const next = MISSIONS.find((m) => !progress?.done[m.id]) ?? CHALLENGES.find((c) => !progress?.done[c.id]);
+  const next = nextTask(progress);
   const nextRoom = next ? ROOMS.findIndex((r) => r.tasks.includes(next.id)) : -1;
   const rk = rankFor(progress?.xp ?? 0);
   const nearTask = near ? taskById(near) : null;
-  const blocked = paused || terminal.open;
+  const showTutorial = !!progress && !progress.tutorialDone;
+  const blocked = paused || terminal.open || showTutorial;
+  const nearLock = nearTask ? lockReason(progress, nearTask) : null;
 
   return (
     <div className="fixed inset-0 bg-background">
@@ -51,13 +55,14 @@ export function GameView() {
         <button onClick={() => openTerminal(nearTask.id)} className="glass glow absolute bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-lg px-5 py-3 md:bottom-16">
           <span className="rounded border border-primary px-2 font-mono text-primary">E</span>
           <Monitor className="h-4 w-4 text-primary" />
-          <span>Access terminal: <b>{nearTask.title}</b>{progress?.done[nearTask.id] && <span className="text-green"> ✔</span>}</span>
+          <span>{nearLock ? <>🔒 <b>{nearTask.title}</b> <span className="text-muted-foreground">— {nearLock}</span></> : <>Access terminal: <b>{nearTask.title}</b>{progress?.done[nearTask.id] && <span className="text-green"> ✔</span>}</>}</span>
         </button>
       )}
       {!blocked && !touch && (
         <div className="pointer-events-none absolute bottom-3 left-3 font-mono text-[11px] text-muted-foreground">Click to look · WASD move · Shift sprint · E interact · ESC pause</div>
       )}
       {touch && !blocked && <TouchControls />}
+      {showTutorial && <Tutorial step={tutStep} touch={touch} onNext={() => setTutStep(tutStep + 1)} onDone={() => { if (progress) save({ ...progress, tutorialDone: true }); }} />}
       {paused && !terminal.open && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 backdrop-blur">
           <div className="glass w-80 space-y-2 rounded-xl p-6">
@@ -70,6 +75,31 @@ export function GameView() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const TUTORIAL = (touch: boolean) => [
+  { t: "INCIDENT BRIEFING", b: "You're a new analyst at CYPHRA Academy. At 02:16 last night an intruder logged in as root from an outside address. Every mission you clear uncovers the next clue — from finding your feet in Linux to tracing and blocking the attacker." },
+  { t: "MOVE AROUND", b: touch ? "Use the arrow pad (bottom left) to walk. Drag on the right half of the screen to look around." : "Click the screen to look with the mouse. Walk with W A S D or the arrow keys; hold Shift to run. Press ESC any time to pause." },
+  { t: "USE A COMPUTER", b: touch ? "Walk up to a glowing computer — the green beacon marks your next mission — then tap the E button." : "Walk up to a glowing computer — the green beacon marks your next mission — and press E. Each screen shows its mission number and whether it's ready, locked or done." },
+  { t: "THE TERMINAL", b: "Type Linux commands and press Enter. The briefing on the left lists your objectives; they tick off as you complete them. Tab autocompletes, ↑ repeats a command, and ; runs several commands on one line." },
+  { t: "HINTS", b: "Stuck? Hint 1 is a free nudge, hint 2 explains the pattern (-5 XP), hint 3 gives the answer (-15 XP). Finish with no hints for a +25 XP bonus. Everything is simulated — nothing touches your real computer." },
+];
+function Tutorial({ step, touch, onNext, onDone }: { step: number; touch: boolean; onNext: () => void; onDone: () => void }) {
+  const steps = TUTORIAL(touch); const s = steps[Math.min(step, steps.length - 1)]; const last = step >= steps.length - 1;
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm">
+      <div className="glass animate-celebrate w-full max-w-md space-y-3 rounded-xl p-6">
+        <div className="font-mono text-xs text-primary">TUTORIAL {step + 1}/{steps.length}</div>
+        <h2 className="font-display text-2xl font-bold tracking-wider">{s.t}</h2>
+        <p className="text-sm text-muted-foreground">{s.b}</p>
+        <div className="flex gap-1">{steps.map((_, i) => <span key={i} className={"h-1 flex-1 rounded " + (i <= step ? "bg-primary" : "bg-muted")} />)}</div>
+        <div className="flex justify-between pt-1">
+          <button onClick={onDone} className="text-xs text-muted-foreground hover:text-foreground">Skip tutorial</button>
+          <button onClick={last ? onDone : onNext} className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground">{last ? "Start Mission 1" : "Next"}</button>
+        </div>
+      </div>
     </div>
   );
 }

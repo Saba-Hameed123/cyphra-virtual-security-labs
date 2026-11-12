@@ -331,6 +331,12 @@ export function execute(sh: Shell, line: string): { output: string; records: Cmd
       let s = seg; let redirect: { path: string; append: boolean } | null = null;
       const m = s.match(/(>>?)\s*(\S+)\s*$/);
       if (m) { redirect = { path: m[2], append: m[1] === ">>" }; s = s.slice(0, m.index).trim(); }
+      if (redirect && /^['"]/.test(redirect.path)) {
+        // e.g. echo>'CYPHRA': the quoted text landed where the filename belongs.
+        const cmd0 = tokenize(s)[0] ?? "echo";
+        const msg = `${cmd0}: almost! The text goes before '${m![1]}' and the filename after it. Try: ${cmd0} ${redirect.path} ${m![1]} filename.txt`;
+        records.push({ line: trimmed, cmd: cmd0, args: [], output: msg, ok: false }); outs.push(msg); break;
+      }
       let stdin: string | null = null; let out = "";
       for (const part of s.split("|")) {
         const toks = tokenize(part.trim()); const [cmd, ...args] = toks;

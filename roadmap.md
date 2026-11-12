@@ -11,3 +11,4 @@
 - [ ] Ordered mission unlocks (Mission N needs Mission N-1); rooms stay locked until the previous room's missions are done.
 - [ ] Remove the background people; fix overlapping text on doors.
 - [ ] Add a scenario-based question to every mission and challenge.
+- [ ] Fix New Game; keep every player saved, switch between players, all players on the leaderboard sorted by score; connected story.
