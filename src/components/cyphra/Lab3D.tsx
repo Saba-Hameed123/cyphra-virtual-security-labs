@@ -230,7 +230,7 @@ export function Lab3D({ paused, onNear, onRoom }: { paused: boolean; onNear: (id
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   return (
     <div data-lab className="absolute inset-0">
-      <Canvas dpr={quality === "high" ? [1, 2] : 1} camera={{ fov: 72, near: 0.05, far: 60 }} onCreated={({ gl }) => setCanvasEl(gl.domElement)}
+      <Canvas dpr={quality === "high" ? [1, 1.75] : 1} camera={{ fov: 72, near: 0.05, far: 60 }} onCreated={({ gl }) => setCanvasEl(gl.domElement)}
         onClick={() => { if (!paused && canvasEl && window.matchMedia("(pointer: fine)").matches) canvasEl.requestPointerLock?.(); }}>
         <World quality={quality} locked={locked} />
         {LAYOUT.stations.map((s) => { const t = taskById(s.id)!; return <Workstation key={s.id} s={s} done={!!progress?.done[s.id]} locked={!isUnlocked(progress, t)} active={s.id === nextId} />; })}
