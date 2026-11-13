@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type Settings = { sound: boolean; mouseSens: number; moveSpeed: number; quality: "low" | "high" };
 export type Toast = { id: number; text: string; kind: "xp" | "loss" | "ach" | "rank" | "info" };
-export type Celebration = { id: number; kind: "mission" | "rank" | "badge"; title: string; sub: string };
+export type Celebration = { id: number; kind: "mission" | "rank" | "badge"; title: string; sub: string; score?: number };
 export type Screen = "menu" | "lab" | "dashboard" | "missions" | "challenges" | "library" | "achievements" | "leaderboard" | "settings" | "about" | "certificate" | "learn";
 export type Account = { id: string; name: string };
 
@@ -29,6 +29,9 @@ type State = {
   screen: Screen;
   toasts: Toast[];
   celebration: Celebration | null;
+  celebrationQueue: Omit<Celebration, "id">[];
+  /** Which tab the sign-in screen opens on after signing out (New Player vs Switch Player). */
+  authMode: "register" | "signin";
   terminal: { open: boolean; taskId: string | null; learn: boolean; review: boolean; prefill?: string };
   hydrated: boolean;
   hydrate: () => void;
@@ -40,6 +43,8 @@ type State = {
   syncNow: () => Promise<void>;
   toast: (text: string, kind?: Toast["kind"]) => void;
   celebrate: (c: Omit<Celebration, "id">) => void;
+  dismissCelebration: () => void;
+  leaveForAuth: (mode: "register" | "signin") => Promise<void>;
   openTerminal: (taskId: string | null, opts?: { learn?: boolean; review?: boolean; prefill?: string }) => void;
   closeTerminal: () => void;
   completeObjectives: (taskId: string, ids: string[]) => void;
@@ -58,6 +63,8 @@ export const useGame = create<State>((set, get) => ({
   screen: "menu",
   toasts: [],
   celebration: null,
+  celebrationQueue: [],
+  authMode: "register",
   terminal: { open: false, taskId: null, learn: false, review: false },
   hydrated: false,
   hydrate: () => {
@@ -80,6 +87,7 @@ export const useGame = create<State>((set, get) => ({
     get().save(p);
     await get().syncNow();
   },
+  leaveForAuth: async (mode) => { set({ authMode: mode }); await get().signOut(); },
   signOut: async () => {
     await get().syncNow();
     await supabase.auth.signOut();
@@ -112,10 +120,16 @@ export const useGame = create<State>((set, get) => ({
     set({ toasts: [...get().toasts, { id, text, kind }] });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 3800);
   },
+  /** Mission-complete screens stay until the player dismisses them; rank/badge pop-ups queue behind them. */
   celebrate: (c) => {
-    const id = Math.random();
-    set({ celebration: { ...c, id } });
-    setTimeout(() => { if (get().celebration?.id === id) set({ celebration: null }); }, 2800);
+    const cur = get().celebration;
+    if (cur?.kind === "mission" && c.kind !== "mission") { set({ celebrationQueue: [...get().celebrationQueue, c] }); return; }
+    showCelebration(c);
+  },
+  dismissCelebration: () => {
+    const [next, ...rest] = get().celebrationQueue;
+    set({ celebration: null, celebrationQueue: rest });
+    if (next) showCelebration(next);
   },
   openTerminal: (taskId, opts) => {
     const task = taskId ? taskById(taskId) : null;
@@ -134,12 +148,15 @@ export const useGame = create<State>((set, get) => ({
     get().save(res.p);
     res.rewards.forEach((r) => get().toast(`+${r.xp} XP · ${r.text}`, "xp"));
     if (res.rewards.length) sfx(res.taskDone ? "complete" : "xp");
+    if (res.taskDone) {
+      const label = task.kind === "mission" ? "MISSION" : "CHALLENGE";
+      get().celebrate({ kind: "mission", title: `${label} ${task.index} COMPLETED`, sub: task.title, score: res.p.done[task.id]?.score ?? 0 });
+    }
     const after = rankFor(res.p.xp);
     if (after.index > before) {
       get().toast(`Rank up: ${after.name}`, "rank");
-      setTimeout(() => { sfx("rank"); get().celebrate({ kind: "rank", title: "RANK UP", sub: after.name }); }, res.taskDone ? 2900 : 0);
+      get().celebrate({ kind: "rank", title: "RANK UP", sub: after.name });
     }
-    if (res.taskDone) get().celebrate({ kind: "mission", title: `${task.kind === "mission" ? "MISSION" : "CHALLENGE"} COMPLETE`, sub: task.title });
   },
   takeHint: (taskId) => {
     const p = get().progress; if (!p) return 0;
@@ -151,10 +168,17 @@ export const useGame = create<State>((set, get) => ({
   toggleFav: (cmd) => { const p = get().progress; if (!p) return; get().save({ ...p, favorites: p.favorites.includes(cmd) ? p.favorites.filter((c) => c !== cmd) : [...p.favorites, cmd] }); },
 }));
 
+function showCelebration(c: Omit<Celebration, "id">) {
+  const id = Math.random();
+  useGame.setState({ celebration: { ...c, id } });
+  if (c.kind === "rank") sfx("rank");
+  if (c.kind !== "mission") setTimeout(() => { if (useGame.getState().celebration?.id === id) useGame.getState().dismissCelebration(); }, 2800);
+}
+
 function announceAch(id: string) {
   const a = ACHIEVEMENTS.find((x) => x.id === id);
   if (!a) return;
   const g = useGame.getState();
   g.toast(`Badge earned: ${a.name}`, "ach"); sfx("ach");
-  if (!g.celebration) g.celebrate({ kind: "badge", title: "BADGE EARNED", sub: a.name });
+  if (!g.celebration || g.celebration.kind === "mission") g.celebrate({ kind: "badge", title: "BADGE EARNED", sub: a.name });
 }
