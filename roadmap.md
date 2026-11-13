@@ -12,3 +12,6 @@
 - [ ] Remove the background people; fix overlapping text on doors.
 - [ ] Add a scenario-based question to every mission and challenge.
 - [ ] Fix New Game; keep every player saved, switch between players, all players on the leaderboard sorted by score; connected story.
+- [x] Forgot password: email reset link + page to set a new password.
+- [x] Big "MISSION N COMPLETED" screen after each mission/challenge (stays until Continue).
+- [x] Separate menu options: Start New Game (restart this player), New Player (register), Switch Player (sign in).
