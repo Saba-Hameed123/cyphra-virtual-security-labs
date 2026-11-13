@@ -26,11 +26,12 @@ export function Shell({ title, children }: { title: string; children: React.Reac
 const Panel = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={"glass rounded-xl p-5 " + className}>{children}</div>;
 
 export function MainMenu() {
-  const { progress, account, go, openTerminal, signOut, syncState } = useGame();
-  const [confirm, setConfirm] = useState<null | "new" | "switch">(null);
+  const { progress, account, go, openTerminal, leaveForAuth, reset, syncState } = useGame();
+  const [confirm, setConfirm] = useState<null | "restart" | "new" | "switch">(null);
   const items: [string, () => void, boolean?][] = [
     ["Continue Game", () => go("lab"), !progress],
-    ["Start New Game (new player)", () => setConfirm("new")],
+    ["Start New Game", () => setConfirm("restart")],
+    ["New Player", () => setConfirm("new")],
     ["Switch Player", () => setConfirm("switch")],
     ["Learn Mode", () => openTerminal(null, { learn: true })],
     ["Mission Selection", () => go("missions")],
@@ -68,9 +69,15 @@ export function MainMenu() {
       {confirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur">
           <div className="glass w-full max-w-sm space-y-4 rounded-xl p-6">
-            <h2 className="font-display text-xl font-bold">{confirm === "new" ? "Start a new game" : "Switch player"}</h2>
-            <p className="text-sm text-muted-foreground">{account?.name}'s progress stays saved and stays on the leaderboard. You'll go to the sign-in screen to {confirm === "new" ? "register a new player with their own email" : "sign in as another saved player"}.</p>
-            <div className="flex gap-2"><button onClick={() => void signOut()} className="flex-1 rounded bg-primary py-2 font-bold text-primary-foreground">Continue</button><button onClick={() => setConfirm(null)} className="flex-1 rounded border py-2">Cancel</button></div>
+            {confirm === "restart" ? (<>
+              <h2 className="font-display text-xl font-bold">Start a new game</h2>
+              <p className="text-sm text-muted-foreground">This restarts <b className="text-foreground">{account?.name}</b> from zero — XP, missions, badges and leaderboard score are cleared. Want to keep this progress? Use <b className="text-foreground">New Player</b> instead.</p>
+              <div className="flex gap-2"><button onClick={() => { reset(); setConfirm(null); go("lab"); }} className="flex-1 rounded bg-destructive py-2 font-bold text-destructive-foreground">Start over</button><button onClick={() => setConfirm(null)} className="flex-1 rounded border py-2">Cancel</button></div>
+            </>) : (<>
+              <h2 className="font-display text-xl font-bold">{confirm === "new" ? "New player" : "Switch player"}</h2>
+              <p className="text-sm text-muted-foreground">{account?.name}'s progress stays saved and stays on the leaderboard. You'll go to the {confirm === "new" ? "registration screen to create a new player with their own email" : "sign-in screen to log in as another saved player"}.</p>
+              <div className="flex gap-2"><button onClick={() => void leaveForAuth(confirm === "new" ? "register" : "signin")} className="flex-1 rounded bg-primary py-2 font-bold text-primary-foreground">Continue</button><button onClick={() => setConfirm(null)} className="flex-1 rounded border py-2">Cancel</button></div>
+            </>)}
           </div>
         </div>
       )}
@@ -80,7 +87,7 @@ export function MainMenu() {
 
 function needProfile(progress: unknown, go: (s: Screen) => void) {
   if (progress) return null;
-  return <Panel><p>No operator profile yet.</p><button onClick={() => go("menu")} className="mt-3 rounded bg-primary px-4 py-2 text-primary-foreground">Create one from Start New Game</button></Panel>;
+  return <Panel><p>No operator profile yet.</p><button onClick={() => go("menu")} className="mt-3 rounded bg-primary px-4 py-2 text-primary-foreground">Create one with New Player</button></Panel>;
 }
 
 export function Dashboard() {

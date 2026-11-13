@@ -8,7 +8,7 @@ import { AboutScreen, AchievementsScreen, CertificateScreen, ChallengesScreen, D
 import { Award, Trophy, TrendingUp } from "lucide-react";
 
 export function CyphraApp() {
-  const { hydrated, hydrate, screen, terminal, toasts, account, progress, celebration } = useGame();
+  const { hydrated, hydrate, screen, terminal, toasts, account, progress, celebration, dismissCelebration } = useGame();
   useEffect(() => { hydrate(); }, [hydrate]);
   useEffect(() => {
     const st = useGame.getState;
@@ -19,6 +19,7 @@ export function CyphraApp() {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session?.user && st().account?.id !== session.user.id) void st().signIn(fromUser(session.user));
+      if (event === "PASSWORD_RECOVERY") { window.location.assign("/reset-password"); return; }
       if (event === "SIGNED_OUT") useGame.setState({ account: null, progress: null, screen: "menu" });
     });
     return () => { sub.subscription.unsubscribe(); };
@@ -33,7 +34,21 @@ export function CyphraApp() {
     <>
       <S />
       {terminal.open && <TerminalPanel />}
-      {celebration && (
+      {celebration?.kind === "mission" && (
+        <div key={celebration.id} role="dialog" aria-label={celebration.title} className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-background/90 p-4 backdrop-blur-md">
+          <div className="cyber-grid absolute inset-0 opacity-60" />
+          <div className="absolute h-72 w-72 rounded-full border-4 border-green animate-burst" />
+          <div className="absolute h-72 w-72 rounded-full border-2 border-primary animate-burst [animation-delay:0.6s]" />
+          <div className="glass glow-green animate-celebrate relative w-full max-w-2xl rounded-2xl border border-green/60 px-6 py-10 text-center md:px-12 md:py-14">
+            <Trophy className="mx-auto mb-4 h-16 w-16 text-green md:h-20 md:w-20" />
+            <div className="font-display text-3xl font-bold tracking-[0.15em] text-green md:text-6xl">{celebration.title}</div>
+            <div className="mt-3 text-lg md:text-2xl">{celebration.sub}</div>
+            {celebration.score != null && <div className="mt-4 font-mono text-xl text-primary md:text-2xl">+{celebration.score} XP earned</div>}
+            <button autoFocus onClick={dismissCelebration} className="mt-8 rounded bg-primary px-8 py-3 font-display font-bold tracking-wider text-primary-foreground hover:opacity-90">Continue</button>
+          </div>
+        </div>
+      )}
+      {celebration && celebration.kind !== "mission" && (
         <div key={celebration.id} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center">
           <div className="absolute h-64 w-64 rounded-full border-4 border-green animate-burst" />
           <div className="glass glow-green animate-celebrate rounded-2xl border border-green/60 px-10 py-6 text-center">
