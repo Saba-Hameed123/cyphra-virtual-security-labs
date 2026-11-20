@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { IntroScreen } from "./IntroScreen";
 import { useGame } from "@/game/store";
 import { supabase } from "@/integrations/supabase/client";
 import { GameView } from "./GameView";
@@ -8,6 +9,8 @@ import { AboutScreen, AchievementsScreen, CertificateScreen, ChallengesScreen, D
 import { Award, Trophy, TrendingUp } from "lucide-react";
 
 export function CyphraApp() {
+  const [introDone, setIntroDone] = useState(false);
+  const finishIntro = useCallback(() => setIntroDone(true), []);
   const { hydrated, hydrate, screen, terminal, toasts, account, progress, celebration, dismissCelebration } = useGame();
   useEffect(() => { hydrate(); }, [hydrate]);
   useEffect(() => {
@@ -25,6 +28,7 @@ export function CyphraApp() {
     return () => { sub.subscription.unsubscribe(); };
   }, []);
   const authReady = useGame((s) => s.authReady);
+  if (!introDone) return <IntroScreen onDone={finishIntro} />;
   if (!hydrated || !authReady) return <div className="flex min-h-screen items-center justify-center font-mono text-primary">BOOTING CYPHRA…</div>;
   if (!account) return <AuthScreen />;
   if (!progress) return <div className="flex min-h-screen items-center justify-center font-mono text-primary">LOADING YOUR PROFILE…</div>;
