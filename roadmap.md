@@ -1,4 +1,5 @@
 # CYPHRA update
+- [x] Finish the startup intro with louder hacker-style effects, longer timing, and attention-grabbing motion; preserve the game unchanged.
 - [x] Add a playable attacker-IP investigation and simulated firewall containment mission.
 - [x] Number every 3D computer and show a persistent completed tick.
 - [x] Update mission totals and verify gameplay, persistence, and desktop/mobile labels.
