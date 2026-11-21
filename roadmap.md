@@ -1,4 +1,5 @@
 # CYPHRA update
+- [x] Remove intro text overlap on narrow/short screens and replace the opening with a louder digital cybersecurity soundtrack.
 - [x] Finish the startup intro with louder hacker-style effects, longer timing, and attention-grabbing motion; preserve the game unchanged.
 - [x] Add a playable attacker-IP investigation and simulated firewall containment mission.
 - [x] Number every 3D computer and show a persistent completed tick.

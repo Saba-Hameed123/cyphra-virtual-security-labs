@@ -139,7 +139,7 @@
 @media (max-width: 900px) { .intro-title { font-size: 112px; } }
 @media (max-width: 600px) { .intro-title { font-size: 72px; } }
 @media (max-width: 380px) { .intro-title { font-size: 56px; } }
-@media (max-height: 600px) { .cyphra-intro header { padding-top: 24px; } .cyphra-intro footer { padding-bottom: 24px; } .intro-mark { margin-bottom: 12px; } .cyphra-intro .mt-10 { margin-top: 24px; } }
+@media (max-height: 600px) { .cyphra-intro .intro-frame { inset: 20px; } .cyphra-intro header { padding-top: 24px; } .cyphra-intro footer { padding-bottom: 24px; } .intro-mark { margin-bottom: 12px; } .cyphra-intro .mt-10 { margin-top: 24px; } }
 @media (prefers-reduced-motion: reduce) {
   .intro-playing .intro-title, .intro-playing .intro-mark, .intro-playing .intro-tagline, .intro-playing .intro-sweep, .intro-playing .intro-data, .intro-playing .intro-grid, .intro-progress span { animation: none; }
 }

@@ -34,7 +34,7 @@ export function IntroScreen({ onDone }: { onDone: () => void }) {
       <div className="cyber-grid intro-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="intro-frame pointer-events-none absolute inset-5 border border-primary/20 md:inset-10" aria-hidden="true" />
       <div className="intro-sweep pointer-events-none absolute inset-x-0 top-0 h-px bg-primary" aria-hidden="true" />
-      <div className="intro-data pointer-events-none absolute inset-y-28 left-10 hidden w-48 overflow-hidden font-mono text-[10px] leading-6 text-primary/30 md:block" aria-hidden="true">
+      <div className="intro-data pointer-events-none absolute inset-y-28 left-14 hidden w-40 overflow-hidden font-mono text-[10px] leading-6 text-primary/30 min-[1200px]:block" aria-hidden="true">
         0xC7F1 :: INITIALIZE<br />01011001 11000110<br />ENCRYPTED CHANNEL<br />0xA9D4 :: HANDSHAKE<br />11001010 00110101<br />TRACE / DECODE / EXECUTE<br />0xF801 :: ACCESS GRANTED
       </div>
       <header className="relative flex items-center justify-between px-8 pt-8 md:px-14 md:pt-14">

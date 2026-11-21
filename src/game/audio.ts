@@ -1,4 +1,4 @@
-import introTrack from "@/assets/cyphra-opening.asset.json";
+import introTrack from "@/assets/cyphra-network-opening.asset.json";
 
 // Subtle synthesized UI sounds via WebAudio. Respects the sound setting.
 let ctx: AudioContext | null = null;
@@ -28,7 +28,7 @@ export function sfx(name: keyof typeof TONES | string) {
   } catch { /* audio unavailable */ }
 }
 
-// A gesture-started, layered ident; isolated from gameplay sounds and settings.
+// Gesture-started, loudness-mastered electronic ident, separate from game SFX.
 export function playIntroSound(): () => void {
   let audio: AudioContext | null = null;
   let track: HTMLAudioElement | null = null;
@@ -37,54 +37,17 @@ export function playIntroSound(): () => void {
     if (settings.sound === false) return () => {};
     track = new Audio(introTrack.url);
     track.volume = 1;
-    void track.play().catch(() => {});
     audio = new AudioContext();
     void audio.resume().catch(() => {});
-    const now = audio.currentTime;
-    const master = audio.createGain();
-    master.gain.value = 0.65;
+    const source = audio.createMediaElementSource(track);
     const compressor = audio.createDynamicsCompressor();
-    master.connect(compressor).connect(audio.destination);
-
-    // Rising electronic charge, deep impact, then a bright resolving chord.
-    const sweep = audio.createOscillator();
-    const sweepGain = audio.createGain();
-    sweep.type = "sawtooth";
-    sweep.frequency.setValueAtTime(48, now);
-    sweep.frequency.exponentialRampToValueAtTime(520, now + 1.1);
-    sweepGain.gain.setValueAtTime(0.001, now);
-    sweepGain.gain.exponentialRampToValueAtTime(0.18, now + 0.9);
-    sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
-    const filter = audio.createBiquadFilter();
-    filter.type = "lowpass"; filter.frequency.value = 1100;
-    sweep.connect(sweepGain).connect(filter).connect(master);
-    sweep.start(now); sweep.stop(now + 1.3);
-
-    // Crisp data bursts and access tones layered over the cinematic track.
-    for (let i = 0; i < 20; i++) {
-      const tick = audio.createOscillator(); const gain = audio.createGain();
-      const time = now + i * 0.11;
-      tick.type = "square"; tick.frequency.value = [1200, 1800, 900, 2400][i % 4];
-      gain.gain.setValueAtTime(0.035, time);
-      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
-      tick.connect(gain).connect(master); tick.start(time); tick.stop(time + 0.04);
-    }
-
-    for (const [frequency, start, duration, volume] of [
-      [90, 1.05, 1.5, 0.7], [130.81, 1.1, 2.4, 0.22],
-      [196, 1.15, 2.3, 0.16], [261.63, 1.2, 2.2, 0.14],
-      [392, 1.4, 1.8, 0.1], [523.25, 1.6, 1.6, 0.08],
-    ]) {
-      const tone = audio.createOscillator(); const gain = audio.createGain();
-      tone.type = "sine";
-      tone.frequency.setValueAtTime(frequency, now + start);
-      if (frequency === 90) tone.frequency.exponentialRampToValueAtTime(32, now + start + duration);
-      gain.gain.setValueAtTime(0.001, now + start);
-      gain.gain.exponentialRampToValueAtTime(volume, now + start + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
-      tone.connect(gain).connect(master);
-      tone.start(now + start); tone.stop(now + start + duration + 0.03);
-    }
+    compressor.threshold.value = -3;
+    compressor.knee.value = 3;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.12;
+    source.connect(compressor).connect(audio.destination);
+    void track.play().catch(() => {});
   } catch { /* Keep the opening usable when audio is unavailable. */ }
   return () => {
     if (track) { track.pause(); track.currentTime = 0; }
