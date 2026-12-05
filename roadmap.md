@@ -1,5 +1,5 @@
 # CYPHRA update
-- [x] Add an initial-only founder signature “S” to the opening, with no founder name.
+- [x] Place an S-starting founder autograph only on the certificate and PDF, with no founder name; remove it from the opening.
 - [x] Remove intro text overlap on narrow/short screens and replace the opening with a louder digital cybersecurity soundtrack.
 - [x] Finish the startup intro with louder hacker-style effects, longer timing, and attention-grabbing motion; preserve the game unchanged.
 - [x] Add a playable attacker-IP investigation and simulated firewall containment mission.

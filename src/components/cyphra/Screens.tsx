@@ -278,6 +278,9 @@ export const AboutScreen = () => (
   </Shell>
 );
 
+// One autograph path keeps the displayed certificate and its PDF identical.
+const founderAutograph = "M49 13 C72 -1 81 13 61 20 C42 27 26 28 30 16 C34 5 55 8 51 20 C47 31 23 41 27 48 C31 58 62 49 60 38 C58 28 39 27 39 35 C39 44 65 40 76 29 C65 50 87 30 91 28 C81 47 102 30 106 28 C96 47 120 36 128 28 M27 60 C59 48 103 51 150 43";
+
 function hash(s: string) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase(); }
 
 export function CertificateScreen() {
@@ -290,6 +293,7 @@ export function CertificateScreen() {
   const certId = progress.certId ?? `CYP-${hash(progress.name + progress.created)}-${new Date().getFullYear()}`;
   const dateDone = new Date(Math.max(...MISSIONS.map((m) => progress.done[m.id].at))).toLocaleDateString(undefined, { dateStyle: "long" });
   const rk = rankFor(progress.xp).name;
+  const certifiedProgress = progress;
   async function pdf() {
     const { jsPDF } = await import("jspdf");
     const d = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -299,11 +303,22 @@ export function CertificateScreen() {
     d.setFontSize(9); d.text("DECODE. EXECUTE. DOMINATE.", 148.5, 50, { align: "center" });
     d.setTextColor(229, 231, 235); d.setFontSize(16); d.text("CERTIFICATE OF COMPLETION — LINUX & CYBERSECURITY FUNDAMENTALS", 148.5, 72, { align: "center" });
     d.setFontSize(12); d.setTextColor(148, 163, 184); d.text("This certifies that", 148.5, 90, { align: "center" });
-    d.setTextColor(0, 255, 156); d.setFontSize(30); d.text(progress!.name, 148.5, 108, { align: "center" });
+    d.setTextColor(0, 255, 156); d.setFontSize(30); d.text(certifiedProgress.name, 148.5, 108, { align: "center" });
     d.setTextColor(229, 231, 235); d.setFontSize(12);
     d.text(`completed all ${MISSIONS.length} CYPHRA main missions on ${dateDone}`, 148.5, 122, { align: "center" });
-    d.text(`Total XP: ${progress!.xp}    Final rank: ${rk}`, 148.5, 134, { align: "center" });
+    d.text(`Total XP: ${certifiedProgress.xp}    Final rank: ${rk}`, 148.5, 134, { align: "center" });
     d.setFontSize(8); d.setTextColor(148, 163, 184); d.text(MISSIONS.map((m) => m.title).join(" · "), 148.5, 150, { align: "center", maxWidth: 250 });
+    const canvas = document.createElement("canvas");
+    canvas.width = 640; canvas.height = 280;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(4, 4);
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+      ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.stroke(new Path2D(founderAutograph));
+      d.addImage(canvas.toDataURL("image/png"), "PNG", 218, 162, 48, 21);
+    }
+    d.setFontSize(8); d.text("Founder", 242, 188, { align: "center" });
     d.setFontSize(10); d.text(`Certificate ID: ${certId}`, 148.5, 185, { align: "center" });
     d.save(`CYPHRA-certificate-${certId}.pdf`);
   }
@@ -318,6 +333,14 @@ export function CertificateScreen() {
         <p className="mt-4">completed all {MISSIONS.length} CYPHRA main missions on {dateDone}</p>
         <div className="mt-6 flex justify-center gap-10 font-mono text-sm"><div>TOTAL XP<br /><b className="text-primary">{progress.xp}</b></div><div>FINAL RANK<br /><b className="text-primary">{rk}</b></div><div>MISSIONS<br /><b className="text-primary">{MISSIONS.length}/{MISSIONS.length}</b></div></div>
         <p className="mt-6 text-xs text-muted-foreground">{MISSIONS.map((m) => m.title).join(" · ")}</p>
+        <div className="mt-6 flex justify-end">
+          <div className="w-40 text-center">
+            <svg role="img" aria-label="Founder signature beginning with S" viewBox="0 0 160 70" className="h-[70px] w-40 text-primary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d={founderAutograph} />
+            </svg>
+            <p className="border-t border-primary/30 pt-2 font-mono text-xs text-muted-foreground">Founder</p>
+          </div>
+        </div>
         <p className="mt-6 font-mono text-xs">ID: {certId}</p>
       </div>
       <div className="mt-4 flex justify-center gap-2 print:hidden">
