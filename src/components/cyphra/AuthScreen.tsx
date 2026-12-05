@@ -53,6 +53,7 @@ export function AuthScreen() {
           )}
           {msg && <p className={"rounded p-2 text-sm " + (msg.ok ? "bg-green/10 text-green" : "bg-destructive/10 text-destructive")}>{msg.text}</p>}
           <button disabled={busy} className="w-full rounded bg-primary py-2.5 font-bold text-primary-foreground disabled:opacity-50">{busy ? "Please wait…" : mode === "register" ? "Create player" : mode === "forgot" ? "Send reset link" : "Sign in"}</button>
+          {mode === "register" && <button type="button" onClick={() => { setMode("signin"); setMsg(null); }} className="w-full text-center text-sm text-primary hover:underline">Already have an account? Choose sign in</button>}
           {mode === "signin" && <button type="button" onClick={() => { setMode("forgot"); setMsg(null); }} className="w-full text-center text-sm text-primary hover:underline">Forgot password?</button>}
           {mode === "forgot" && <button type="button" onClick={() => { setMode("signin"); setMsg(null); }} className="w-full text-center text-sm text-muted-foreground hover:text-foreground">Back to sign in</button>}
         </form>
