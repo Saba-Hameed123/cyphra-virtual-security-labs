@@ -53,7 +53,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      public_leaderboard: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          badges: number
+          challenges_done: number
+          display_name: string
+          id: string
+          missions_done: number
+          xp: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

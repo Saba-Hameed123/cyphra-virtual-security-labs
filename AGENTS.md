@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## CYPHRA architecture
+- Read public leaderboard fields through the fixed public_leaderboard RPC; profiles SELECT is owner-only so saved progress never becomes public.
 - The startup ident is isolated in IntroScreen; its gesture-started audio is disposed on exit so gameplay and saved progress remain unchanged.
 - Game rules live in `src/game/*` (pure TS: virtual FS, terminal interpreter, mission data/validators, XP rules); UI/3D only render that state, so validations stay testable in `src/test/game.test.ts`.
 - Single `/` route (ssr:false) switches screens via the zustand store; progress persists in localStorage, so no backend is needed for single-player.

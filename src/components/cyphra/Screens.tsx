@@ -215,7 +215,7 @@ export function LeaderboardScreen() {
     let live = true;
     void (async () => {
       await syncNow();
-      const { data, error } = await supabase.from("profiles").select("id, display_name, xp, missions_done, challenges_done, badges").order("xp", { ascending: false }).limit(200);
+      const { data, error } = await supabase.rpc("public_leaderboard");
       if (!live) return;
       if (error) setErr(true); else setRows(data ?? []);
     })();
