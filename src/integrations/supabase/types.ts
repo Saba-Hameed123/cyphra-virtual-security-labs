@@ -21,17 +21,18 @@ export type Database = {
           display_name: string
           id: string
           missions_done: number
-          progress: Json
+          progress: NonNullable<Json>
           updated_at: string
           xp: number
         }
+        ComputedFields: never
         Insert: {
           badges?: number
           challenges_done?: number
           display_name: string
           id: string
           missions_done?: number
-          progress?: Json
+          progress?: NonNullable<Json>
           updated_at?: string
           xp?: number
         }
@@ -41,7 +42,7 @@ export type Database = {
           display_name?: string
           id?: string
           missions_done?: number
-          progress?: Json
+          progress?: NonNullable<Json>
           updated_at?: string
           xp?: number
         }
