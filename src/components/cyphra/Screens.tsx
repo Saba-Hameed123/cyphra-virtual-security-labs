@@ -279,7 +279,7 @@ export const AboutScreen = () => (
 );
 
 // One autograph path keeps the displayed certificate and its PDF identical.
-const founderAutograph = "M49 13 C72 -1 81 13 61 20 C42 27 26 28 30 16 C34 5 55 8 51 20 C47 31 23 41 27 48 C31 58 62 49 60 38 C58 28 39 27 39 35 C39 44 65 40 76 29 C65 50 87 30 91 28 C81 47 102 30 106 28 C96 47 120 36 128 28 M27 60 C59 48 103 51 150 43";
+const founderAutograph = "M55 15 C46 3 26 5 21 17 C15 31 48 29 46 43 C44 58 21 60 12 47 M48 47 C58 43 64 33 68 29 C58 49 79 32 84 29 C73 49 96 33 100 29 C89 48 112 39 123 30 M16 65 C54 54 102 57 148 48";
 
 function hash(s: string) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase(); }
 
