@@ -57,7 +57,10 @@ export function IntroScreen({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <footer className="relative flex items-center justify-between px-8 pb-8 md:px-14 md:pb-14">
-        <span className="font-mono text-[10px] text-muted-foreground">DECODE THE UNKNOWN.</span>
+        <div className="flex items-center gap-4">
+          <span className="font-mono text-[10px] text-muted-foreground">DECODE THE UNKNOWN.</span>
+          <span aria-label="Founder signature: S" className="border-l border-primary/30 pl-4 font-serif text-4xl italic leading-none text-primary">S</span>
+        </div>
         <Button variant="ghost" size="sm" onClick={onDone} className="text-muted-foreground">Skip intro <ArrowRight /></Button>
       </footer>
     </section>
