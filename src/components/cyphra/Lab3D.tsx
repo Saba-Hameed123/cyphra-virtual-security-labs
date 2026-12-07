@@ -167,7 +167,7 @@ function World({ quality, locked }: { quality: "low" | "high"; locked: boolean[]
               {/* One sign, facing the room you're coming from, so nothing shows through the glass mirrored. */}
               <group rotation-y={-Math.PI / 2} position={[-0.12, 0, 0]}>
                 <Text position={[0, 2.25, 0]} fontSize={0.26} color="#fca5a5" anchorX="center" anchorY="middle">LOCKED</Text>
-                <Text position={[0, 1.8, 0]} fontSize={0.14} maxWidth={2.6} lineHeight={1.25} textAlign="center" color="#e5e7eb" anchorX="center" anchorY="top">{`Finish this room's missions to open the ${ROOMS[i].name}`}</Text>
+                <Text position={[0, 1.8, 0]} fontSize={0.14} maxWidth={2.6} lineHeight={1.25} textAlign="center" color="#e5e7eb" anchorX="center" anchorY="top">{`Complete every mission and challenge here to open the ${ROOMS[i].name}`}</Text>
               </group>
             </group>
           )}

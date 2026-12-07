@@ -154,7 +154,7 @@ export const MISSIONS: Task[] = [
     hints: ["Unusual high ports talking to foreign IPs are red flags.", "ip addr, ping HOST, ss -tunap, netstat -tunap. Pipe into grep.", "ip addr → ping 10.0.0.1 → ss -tunap → netstat -tunap → netstat -tunap | grep 4444"],
   },
   {
-    id: "m10", kind: "mission", index: 10, title: "Final CYPHRA Mission", room: "Final Mission Room",
+    id: "m10", kind: "mission", index: 11, title: "Final CYPHRA Mission", room: "Final Mission Room",
     story: "The attacker left a trail. Follow the breach log, find the hidden core, and verify the master flag.",
     outcomes: ["Combine navigation, search and reading", "Find hidden directories", "Verify a flag"],
     instructions: "Read /var/log/final/breach.log, locate the hidden flag under /opt/vault, read it, and submit it.",
@@ -170,7 +170,7 @@ export const MISSIONS: Task[] = [
 ];
 
 MISSIONS.push({
-  id: "m11", kind: "mission", index: 11, title: "Trace & Block the Attacker", room: "Network Operations Center",
+  id: "m11", kind: "mission", index: 10, title: "Trace & Block the Attacker", room: "Advanced Cybersecurity Lab",
   story: "SSH logs show repeated failed logins followed by a root login. Correlate that source IP with the foreign socket, then contain traffic in both directions. An IP is a lead, not proof of a person's identity; this lab uses scripted evidence.",
   outcomes: ["Distinguish your local IP from a remote IP", "Correlate authentication logs and sockets", "Block inbound and outbound traffic", "Verify containment without blocking the gateway"],
   instructions: "Run ip addr to find your own IP. The login log is admin-only, so search it with sudo grep FAILED /var/log/auth.log and compare it with ss -tunap. Never block your own router (10.0.0.1). Block the confirmed attacker using ufw deny from IP and ufw deny out to IP, then verify with ufw status. This lab's firewall is already active; all rules and connections are simulated, not changes to your computer.",
@@ -192,7 +192,7 @@ MISSIONS.push({
 
 export const CHALLENGES: Task[] = [
   {
-    id: "c1", kind: "challenge", index: 1, title: "Log Analysis", room: "Advanced Cybersecurity Lab",
+    id: "c1", kind: "challenge", index: 2, title: "Log Analysis", room: "Linux Training Room",
     story: "Brute-force attempts hit SSH. Identify the attacker IP and how many failures occurred.",
     outcomes: ["Filter logs", "Count events"], instructions: "Work in /challenges/logs/auth.log.",
     objectives: [
@@ -203,7 +203,7 @@ export const CHALLENGES: Task[] = [
     hints: ["Failed logins say FAILED.", "grep FAILED file | wc -l; the IP appearing most is the attacker.", "grep FAILED /challenges/logs/auth.log | wc -l → 4; submit CYPHRA{185.220.101.7}"],
   },
   {
-    id: "c2", kind: "challenge", index: 2, title: "Hidden File Discovery", room: "Advanced Cybersecurity Lab",
+    id: "c2", kind: "challenge", index: 1, title: "Hidden File Discovery", room: "Main Cyber Lab",
     story: "A flag is buried in nested hidden folders in /challenges/hidden.", outcomes: ["Recursive search for dotfiles"],
     instructions: "Find and read the hidden flag, then submit it.", flag: "CYPHRA{hidden_hunter}",
     objectives: [
@@ -225,7 +225,7 @@ export const CHALLENGES: Task[] = [
     hints: ["Secrets should only be readable by the owner.", "Octal: 7=rwx, 5=r-x, 6=rw-, 0=---.", "chmod 600 /challenges/perms/passwords.db → chmod 755 /challenges/perms/run.sh"],
   },
   {
-    id: "c4", kind: "challenge", index: 4, title: "Network Detective", room: "Network Operations Center",
+    id: "c4", kind: "challenge", index: 5, title: "Network Detective", room: "Network Operations Center",
     story: "A reverse shell is active. Identify its port and kill its process.", outcomes: ["Correlate sockets and processes"],
     instructions: "Use netstat/ss to find the foreign connection and kill the owning PID.",
     objectives: [
@@ -236,7 +236,7 @@ export const CHALLENGES: Task[] = [
     hints: ["The PID/Program column links sockets to processes.", "netstat -tunap then kill PID.", "netstat -tunap → see 4444/nc → kill 4444 → netstat -tunap"],
   },
   {
-    id: "c5", kind: "challenge", index: 5, title: "Digital Forensics", room: "Digital Forensics Room",
+    id: "c5", kind: "challenge", index: 4, title: "Digital Forensics", room: "Digital Forensics Room",
     story: "A suspect wiped a note, but carved remnants remain in /challenges/evidence.", outcomes: ["Examine evidence", "Recover carved data"],
     instructions: "Review case files, find the carved data, recover the flag.", flag: "CYPHRA{forensics_pro}",
     objectives: [
@@ -259,7 +259,7 @@ export const CHALLENGES: Task[] = [
     hints: ["123456, password and qwerty top every breach list.", "cut splits columns; echo NAME >> file appends.", "echo bob > ~/weak.txt && echo carol >> ~/weak.txt && echo eve >> ~/weak.txt"],
   },
   {
-    id: "c7", kind: "challenge", index: 7, title: "Process Investigation", room: "Server Room",
+    id: "c7", kind: "challenge", index: 7, title: "Process Investigation", room: "Final Mission Room",
     story: "Two rogue processes run as root. Terminate both.", outcomes: ["Triage processes"],
     instructions: "Use ps/top to identify the cryptominer and the nc backdoor, then kill both.",
     objectives: [

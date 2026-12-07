@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import { ACHIEVEMENTS, awardObjectives, checkAchievements, newProgress, rankFor, summary, unlockHint, type Progress } from "./progress";
 import { taskById } from "./missions";
-import { lockReason } from "./rooms";
+import { allDone, lockReason } from "./rooms";
 import { sfx } from "./audio";
 import { supabase } from "@/integrations/supabase/client";
 
 export type Settings = { sound: boolean; mouseSens: number; moveSpeed: number; quality: "low" | "high" };
 export type Toast = { id: number; text: string; kind: "xp" | "loss" | "ach" | "rank" | "info" };
-export type Celebration = { id: number; kind: "mission" | "rank" | "badge"; title: string; sub: string; score?: number };
+export type Celebration = { id: number; kind: "mission" | "rank" | "badge" | "final"; title: string; sub: string; score?: number };
 export type Screen = "menu" | "lab" | "dashboard" | "missions" | "challenges" | "library" | "achievements" | "leaderboard" | "settings" | "about" | "certificate" | "learn";
 export type Account = { id: string; name: string };
 
@@ -37,6 +37,7 @@ type State = {
   hydrate: () => void;
   signIn: (account: Account) => Promise<void>;
   signOut: () => Promise<void>;
+  rename: (name: string) => Promise<string | null>;
   go: (s: Screen) => void;
   reset: () => void;
   save: (p: Progress) => void;
@@ -86,6 +87,18 @@ export const useGame = create<State>((set, get) => ({
     set({ account: { ...account, name } });
     get().save(p);
     await get().syncNow();
+    // One person per account: signing in here ends the account's sessions on every other device.
+    await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+  },
+  rename: async (raw) => {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (name.length < 2 || name.length > 32) return "Name must be 2–32 characters.";
+    const { account, progress } = get(); if (!account || !progress) return "Not signed in.";
+    set({ account: { ...account, name } });
+    get().save({ ...progress, name });
+    await supabase.auth.updateUser({ data: { display_name: name } }).catch(() => {});
+    await get().syncNow();
+    return get().syncState === "error" ? "Saved on this device; online save failed." : null;
   },
   leaveForAuth: async (mode) => { set({ authMode: mode }); await get().signOut(); },
   signOut: async () => {
@@ -123,7 +136,7 @@ export const useGame = create<State>((set, get) => ({
   /** Mission-complete screens stay until the player dismisses them; rank/badge pop-ups queue behind them. */
   celebrate: (c) => {
     const cur = get().celebration;
-    if (cur?.kind === "mission" && c.kind !== "mission") { set({ celebrationQueue: [...get().celebrationQueue, c] }); return; }
+    if ((cur?.kind === "mission" || cur?.kind === "final") && c.kind !== "mission") { set({ celebrationQueue: [...get().celebrationQueue, c] }); return; }
     showCelebration(c);
   },
   dismissCelebration: () => {
@@ -151,6 +164,7 @@ export const useGame = create<State>((set, get) => ({
     if (res.taskDone) {
       const label = task.kind === "mission" ? "MISSION" : "CHALLENGE";
       get().celebrate({ kind: "mission", title: `${label} ${task.index} COMPLETED`, sub: task.title, score: res.p.done[task.id]?.score ?? 0 });
+      if (allDone(res.p)) get().celebrate({ kind: "final", title: "CONGRATULATIONS", sub: "You completed every CYPHRA mission and challenge" });
     }
     const after = rankFor(res.p.xp);
     if (after.index > before) {
@@ -172,7 +186,7 @@ function showCelebration(c: Omit<Celebration, "id">) {
   const id = Math.random();
   useGame.setState({ celebration: { ...c, id } });
   if (c.kind === "rank") sfx("rank");
-  if (c.kind !== "mission") setTimeout(() => { if (useGame.getState().celebration?.id === id) useGame.getState().dismissCelebration(); }, 2800);
+  if (c.kind === "rank" || c.kind === "badge") setTimeout(() => { if (useGame.getState().celebration?.id === id) useGame.getState().dismissCelebration(); }, 2800);
 }
 
 function announceAch(id: string) {
@@ -180,5 +194,5 @@ function announceAch(id: string) {
   if (!a) return;
   const g = useGame.getState();
   g.toast(`Badge earned: ${a.name}`, "ach"); sfx("ach");
-  if (!g.celebration || g.celebration.kind === "mission") g.celebrate({ kind: "badge", title: "BADGE EARNED", sub: a.name });
+  if (!g.celebration || g.celebration.kind === "mission" || g.celebration.kind === "final") g.celebrate({ kind: "badge", title: "BADGE EARNED", sub: a.name });
 }

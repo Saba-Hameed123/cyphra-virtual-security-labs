@@ -5,6 +5,7 @@ import { taskById } from "@/game/missions";
 import { HINT_COST, XP, tierXP } from "@/game/progress";
 import { LIBRARY } from "@/game/library";
 import { SCENARIOS } from "@/game/scenarios";
+import { objectiveHints } from "@/game/objectiveHints";
 import { useGame } from "@/game/store";
 import { sfx } from "@/game/audio";
 
@@ -51,6 +52,7 @@ export function TerminalPanel() {
   }, [closeTerminal]);
 
   const done = review ? reviewDone : progress?.doneObjectives ?? [];
+  const stuck = task?.objectives.find((o) => !o.optional && !done.includes(o.id));
   const hintLevel = task ? progress?.hints[task.id] ?? 0 : 0;
   const finished = task && !review ? progress?.done[task.id] : undefined;
   const reviewComplete = review && task ? task.objectives.filter((o) => !o.optional).every((o) => reviewDone.includes(o.id)) : false;
@@ -149,8 +151,9 @@ export function TerminalPanel() {
                     <div className="mt-2 flex gap-2"><button onClick={getHint} className="rounded bg-destructive px-2 py-1 text-destructive-foreground">Confirm</button><button onClick={() => setConfirmHint(false)} className="rounded border px-2 py-1">Cancel</button></div>
                   </div>
                 )}
-                {task.hints.slice(0, hintLevel).map((h, i) => <p key={i} className="mt-2 border-l-2 border-accent pl-2 font-mono text-xs"><b>{HINT_LABEL[i]}:</b> {h}</p>)}
-                {hintLevel === 0 && <p className="mt-2 text-xs text-muted-foreground">Hint 1 nudges, hint 2 explains the pattern, hint 3 gives the answer. Finish without hints for +{XP.noHint} XP.</p>}
+                {stuck && hintLevel > 0 && <p className="mt-2 text-xs text-muted-foreground">Stuck on: <b className="text-foreground">{stuck.text}</b></p>}
+                {(stuck ? objectiveHints(stuck) : task.hints).slice(0, hintLevel).map((h, i) => <p key={i} className="mt-2 border-l-2 border-accent pl-2 font-mono text-xs"><b>{HINT_LABEL[i]}:</b> {h}</p>)}
+                {hintLevel === 0 && <p className="mt-2 text-xs text-muted-foreground">Hints always explain the step you are on right now: 1 nudges, 2 names the command, 3 gives the exact line. Finish without hints for +{XP.noHint} XP.</p>}
               </div>
             )}
             {scenario && (
