@@ -12,6 +12,7 @@
 - [ ] Add tutorial, story, mission summaries, review mode, completion/rank polish, and mobile/readability fixes.
 - [ ] Fix Learn Mode failure and 3D label overlap; place mission numbers on computer screens.
 - [ ] Ordered mission unlocks (Mission N needs Mission N-1); rooms stay locked until the previous room's missions are done.
+- [ ] Finish this request: calm looping gameplay music; ordered single-column mission/challenge path; final trophy with certificate link; certificate redesign/name editor; Gmail sign-in alerts.
 - [ ] Remove the background people; fix overlapping text on doors.
 - [ ] Add a scenario-based question to every mission and challenge.
 - [ ] Fix New Game; keep every player saved, switch between players, all players on the leaderboard sorted by score; connected story.
